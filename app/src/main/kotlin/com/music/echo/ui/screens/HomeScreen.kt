@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -73,6 +74,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -173,6 +176,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private val DoomsdayEmerald = Color(0xFF00E676)
+private val DoomsdayEmeraldGlow = Color(0xFF7CFFB2)
+private val DoomsdayObsidian = Color(0xFF070B09)
+private val DoomsdaySurface = Color(0xFF101814)
+private val DoomsdaySteel = Color(0xFF2B3E33)
+
 private fun NavController.navigateToPlaylistItem(playlist: PlaylistItem) {
   when (val playlistId = playlist.id.removePrefix("VL")) {
     "LM" -> navigate("auto_playlist/liked")
@@ -183,10 +192,7 @@ private fun NavController.navigateToPlaylistItem(playlist: PlaylistItem) {
 
 private const val HomeShortcutCount = 8
 private const val HomeSimilarSectionLimit = 2
-/** Songs from which a section of songs shows as a list rather than covers. */
 private const val HomeSongListMinSongs = 4
-
-/** YouTube Music sections shown before the personal ones, as at the top of its own Home. */
 private const val HomeLeadingYouTubeSections = 3
 
 sealed class HomeSection(val id: String, val baseWeight: Int) {
@@ -226,7 +232,7 @@ fun CommunityPlaylistCard(
   val containerColor =
     when {
       isNothing -> tokens.surface1
-      isDark -> MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+      isDark -> DoomsdaySurface
       else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
 
@@ -236,8 +242,10 @@ fun CommunityPlaylistCard(
   Card(
     modifier = modifier.width(320.dp).height(420.dp),
     colors = CardDefaults.cardColors(containerColor = containerColor),
-    shape = RoundedCornerShape(if (isNothing) tokens.cardRadius else 28.dp),
-    border = if (isNothing) BorderStroke(1.dp, tokens.border) else null,
+    shape = if (isNothing) RoundedCornerShape(tokens.cardRadius) else CutCornerShape(18.dp),
+    border =
+      if (isNothing) BorderStroke(1.dp, tokens.border)
+      else BorderStroke(1.dp, DoomsdayEmerald.copy(alpha = 0.45f)),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     onClick = onClick,
   ) {
@@ -246,7 +254,16 @@ fun CommunityPlaylistCard(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        Box(modifier = Modifier.size(100.dp).clip(RoundedCornerShape(12.dp))) {
+        Box(
+          modifier =
+            Modifier.size(100.dp)
+              .clip(if (isNothing) RoundedCornerShape(12.dp) else CutCornerShape(10.dp))
+              .border(
+                0.8.dp,
+                if (isNothing) Color.Transparent else DoomsdayEmerald.copy(alpha = 0.4f),
+                if (isNothing) RoundedCornerShape(12.dp) else CutCornerShape(10.dp),
+              ),
+        ) {
           Column(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.weight(1f)) {
               AsyncImage(
@@ -284,7 +301,7 @@ fun CommunityPlaylistCard(
             text = item.playlist.title,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
@@ -302,7 +319,7 @@ fun CommunityPlaylistCard(
             modifier =
               Modifier.fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(if (isNothing) RoundedCornerShape(12.dp) else CutCornerShape(8.dp))
                 .combinedClickable(onClick = { onSongClick(song) }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -310,7 +327,9 @@ fun CommunityPlaylistCard(
             AsyncImage(
               model = song.thumbnail.resize(544, 544),
               contentDescription = null,
-              modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+              modifier =
+                Modifier.size(56.dp)
+                  .clip(if (isNothing) RoundedCornerShape(12.dp) else CutCornerShape(8.dp)),
               contentScale = ContentScale.Crop,
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -318,14 +337,14 @@ fun CommunityPlaylistCard(
                 text = song.title,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
               )
               Text(
                 text = song.artists.joinToString(", ") { it.name },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           }
@@ -336,17 +355,19 @@ fun CommunityPlaylistCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
       ) {
+        val actionShape = if (isNothing) CircleShape else CutCornerShape(10.dp)
         IconButton(
           onClick = {
             item.playlist.playEndpoint?.let { playerConnection?.playQueue(YouTubeQueue(it)) }
           },
           modifier =
-            Modifier.size(48.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape),
+            Modifier.size(48.dp)
+              .background(if (isNothing) MaterialTheme.colorScheme.onSurface else DoomsdayEmerald, actionShape),
         ) {
           Icon(
             painter = painterResource(R.drawable.ic_widget_play),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.surface,
+            tint = if (isNothing) MaterialTheme.colorScheme.surface else Color(0xFF031A0E),
             modifier = Modifier.size(24.dp),
           )
         }
@@ -358,14 +379,19 @@ fun CommunityPlaylistCard(
           modifier =
             Modifier.size(48.dp)
               .background(
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                CircleShape,
+                if (isNothing) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                else DoomsdayObsidian,
+                actionShape,
+              )
+              .then(
+                if (isNothing) Modifier
+                else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.45f), actionShape),
               ),
         ) {
           Icon(
             painter = painterResource(R.drawable.radio),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = if (isNothing) MaterialTheme.colorScheme.onSecondaryContainer else DoomsdayEmeraldGlow,
             modifier = Modifier.size(24.dp),
           )
         }
@@ -417,8 +443,13 @@ fun CommunityPlaylistCard(
           modifier =
             Modifier.size(48.dp)
               .background(
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                CircleShape,
+                if (isNothing) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                else DoomsdayObsidian,
+                actionShape,
+              )
+              .then(
+                if (isNothing) Modifier
+                else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.45f), actionShape),
               ),
         ) {
           Icon(
@@ -427,7 +458,7 @@ fun CommunityPlaylistCard(
                 if (isBookmarked) R.drawable.library_add_check else R.drawable.library_add,
               ),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = if (isNothing) MaterialTheme.colorScheme.onSecondaryContainer else DoomsdayEmeraldGlow,
             modifier = Modifier.size(24.dp),
           )
         }
@@ -714,8 +745,6 @@ fun HomeScreen(
       val list = mutableListOf<HomeSection>()
 
       if (isPodcastPage) {
-        // Exclude hero carousel banner, speed dial, keep listening, and all music sections.
-        // Only keep home page sections that contain podcast items.
         homePage?.sections?.indices?.forEach { i ->
           val section = homePage?.sections?.getOrNull(i)
           val hasPodcastItems =
@@ -729,8 +758,6 @@ fun HomeScreen(
         return@remember list
       }
 
-      // A selected chip shows only that chip's content; the personal sections live on the main
-      // Home.
       if (selectedChip == null) {
         if (showHeroCarousel && heroSongs.isNotEmpty()) list.add(HomeSection.HeroCarousel)
         if (
@@ -757,8 +784,6 @@ fun HomeScreen(
         }
       }
 
-      // Shortcuts and the carousel stay on top, and the YouTube Music sections stay last because
-      // they keep loading more as you scroll; only the personal sections in between are ordered.
       val middleOrder =
         if (randomizeHomeOrder) {
           list.associateWith { section ->
@@ -778,9 +803,6 @@ fun HomeScreen(
           }
         }
 
-      // As on YouTube Music, its first sections ("Listen again", "Quick picks", ...) come right
-      // after the shortcuts; the personal sections follow, then the rest of YouTube Music's, which
-      // keep loading as you scroll.
       list.sortedByDescending { section ->
         when (section) {
           HomeSection.HeroCarousel -> 20000
@@ -797,6 +819,8 @@ fun HomeScreen(
 
   LaunchedEffect(forgottenFavorites) { forgottenFavoritesLazyGridState.scrollToItem(0) }
 
+  val isNothingHome = MaterialTheme.isNothingTheme
+
   PullToRefreshBox(
     state = pullRefreshState,
     isRefreshing = isRefreshing,
@@ -811,7 +835,31 @@ fun HomeScreen(
       )
     },
   ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+    BoxWithConstraints(
+      modifier =
+        Modifier.fillMaxSize().let { base ->
+          if (isNothingHome) {
+            base
+          } else {
+            base.drawBehind {
+              drawCircle(
+                brush =
+                  Brush.radialGradient(
+                    colors =
+                      listOf(
+                        DoomsdayEmerald.copy(alpha = 0.14f),
+                        DoomsdayEmerald.copy(alpha = 0.04f),
+                        Color.Transparent,
+                      ),
+                    center = Offset(size.width * 0.5f, 0f),
+                    radius = size.width * 0.95f,
+                  ),
+              )
+            }
+          }
+        },
+      contentAlignment = Alignment.TopStart,
+    ) {
       val horizontalLazyGridItemWidthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
       val horizontalLazyGridItemWidth = maxWidth * horizontalLazyGridItemWidthFactor
       val quickPicksSnapLayoutInfoProvider =
@@ -846,8 +894,52 @@ fun HomeScreen(
         modifier = Modifier.hapticScrollEdge(lazylistState),
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
       ) {
-        // No greeting header: Home opens on its filters, as YouTube Music does, with "Surprise me"
-        // as the first of them.
+        if (!isNothingHome) {
+          item(key = "doomsday_command_header") {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+              modifier =
+                Modifier.fillMaxWidth()
+                  .padding(horizontal = 16.dp)
+                  .padding(top = 6.dp, bottom = 6.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                  Modifier.clip(CutCornerShape(8.dp))
+                    .background(DoomsdaySurface.copy(alpha = 0.85f))
+                    .border(1.dp, DoomsdayEmerald.copy(alpha = 0.55f), CutCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+              ) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(DoomsdayEmerald))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                  text = "DOOMSDAY",
+                  color = Color(0xFFE5ECE8),
+                  style =
+                    MaterialTheme.typography.labelLarge.copy(
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = 2.sp,
+                      fontSize = 13.sp,
+                    ),
+                )
+              }
+
+              Text(
+                text = if (isPlaying) "SIGNAL // LIVE" else "LATVERIA // READY",
+                color = if (isPlaying) DoomsdayEmeraldGlow else Color(0xFF8FA197),
+                style =
+                  MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.3.sp,
+                    fontSize = 10.sp,
+                  ),
+              )
+            }
+          }
+        }
+
         item(key = "home_chips") {
           ChipsRow(
             chips =
@@ -863,29 +955,34 @@ fun HomeScreen(
             leading = {
               val isNothing = MaterialTheme.isNothingTheme
               val tokens = MaterialTheme.nothing
+              val shuffleShape = if (isNothing) CircleShape else CutCornerShape(8.dp)
               Box(
                 contentAlignment = Alignment.Center,
                 modifier =
-                  Modifier.size(32.dp)
-                    .clip(CircleShape)
+                  Modifier.size(34.dp)
+                    .clip(shuffleShape)
                     .background(
                       if (isNothing) tokens.surface1
-                      else MaterialTheme.colorScheme.surfaceContainer,
+                      else DoomsdaySurface,
                     )
-                    .then(
-                      if (isNothing) Modifier.border(1.dp, tokens.border, CircleShape)
-                      else Modifier,
+                    .border(
+                      1.dp,
+                      if (isNothing) tokens.border else DoomsdayEmerald.copy(alpha = 0.55f),
+                      shuffleShape,
                     )
                     .clickable(enabled = !isRandomizing, onClick = surpriseMe),
               ) {
                 if (isRandomizing) {
-                  CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = if (isNothing) MaterialTheme.colorScheme.primary else DoomsdayEmerald,
+                  )
                 } else {
                   Icon(
                     painter = painterResource(R.drawable.shuffle),
                     contentDescription = stringResource(R.string.home_surprise_me),
-                    tint =
-                      if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+                    tint = if (isNothing) tokens.textPrimary else DoomsdayEmeraldGlow,
                     modifier = Modifier.size(18.dp),
                   )
                 }
@@ -894,7 +991,6 @@ fun HomeScreen(
           )
         }
 
-        // The Podcast chip opens with the user's own podcasts; the music Home stays free of them.
         if (isPodcastPage) {
           podcastHome(
             followed = followedPodcasts,
@@ -916,7 +1012,7 @@ fun HomeScreen(
                 repeat(5) {
                   TextPlaceholder(
                     height = 30.dp,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CutCornerShape(8.dp),
                     modifier = Modifier.width(72.dp),
                   )
                 }
@@ -955,7 +1051,8 @@ fun HomeScreen(
                           isPlaying = isPlaying,
                           modifier =
                             Modifier.weight(1f)
-                              .clip(RoundedCornerShape(8.dp))
+                              .clip(CutCornerShape(10.dp))
+                              .border(0.8.dp, DoomsdayEmerald.copy(alpha = 0.25f), CutCornerShape(10.dp))
                               .combinedClickable(
                                 onClick = { openYtItem(item) },
                                 onLongClick = { showYtItemMenu(item) },
@@ -1052,19 +1149,30 @@ fun HomeScreen(
 
                       val isNothing = MaterialTheme.isNothingTheme
                       val tokens = MaterialTheme.nothing
-                      val heroShape = RoundedCornerShape(if (isNothing) 22.dp else 28.dp)
+                      val heroShape =
+                        if (isNothing) RoundedCornerShape(22.dp) else CutCornerShape(18.dp)
+                      val heroBorder =
+                        if (isNothing) {
+                          BorderStroke(1.dp, tokens.border)
+                        } else {
+                          BorderStroke(
+                            width = if (isActive) 1.8.dp else 1.2.dp,
+                            brush =
+                              Brush.linearGradient(
+                                colors =
+                                  if (isActive) {
+                                    listOf(DoomsdayEmeraldGlow, DoomsdayEmerald, DoomsdayEmeraldGlow)
+                                  } else {
+                                    listOf(DoomsdayEmerald.copy(alpha = 0.7f), DoomsdaySteel, DoomsdayEmerald.copy(alpha = 0.7f))
+                                  },
+                              ),
+                          )
+                        }
                       Box(
                         modifier =
                           Modifier.fillMaxSize()
-                            .maskClip(if (isNothing) heroShape else MaterialTheme.shapes.extraLarge)
-                            .maskBorder(
-                              BorderStroke(
-                                1.dp,
-                                if (isNothing) tokens.border
-                                else MaterialTheme.colorScheme.outlineVariant,
-                              ),
-                              if (isNothing) heroShape else MaterialTheme.shapes.extraLarge,
-                            )
+                            .maskClip(heroShape)
+                            .maskBorder(heroBorder, heroShape)
                             .focusable()
                             .combinedClickable(
                               onClick = {
@@ -1119,11 +1227,19 @@ fun HomeScreen(
                               .background(
                                 Brush.verticalGradient(
                                   colors =
-                                    listOf(
-                                      Color.Transparent,
-                                      Color.Transparent,
-                                      Color.Black.copy(alpha = 0.7f),
-                                    ),
+                                    if (isNothing) {
+                                      listOf(
+                                        Color.Transparent,
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.7f),
+                                      )
+                                    } else {
+                                      listOf(
+                                        DoomsdayObsidian.copy(alpha = 0.12f),
+                                        Color.Transparent,
+                                        DoomsdayObsidian.copy(alpha = 0.88f),
+                                      )
+                                    },
                                 ),
                               ),
                         )
@@ -1139,19 +1255,29 @@ fun HomeScreen(
                               modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                             )
                           } else {
-                            Box(
+                            Row(
+                              verticalAlignment = Alignment.CenterVertically,
                               modifier =
                                 Modifier.align(Alignment.TopEnd)
                                   .padding(12.dp)
-                                  .size(32.dp)
-                                  .background(MaterialTheme.colorScheme.onSurface, CircleShape),
-                              contentAlignment = Alignment.Center,
+                                  .clip(CutCornerShape(6.dp))
+                                  .background(DoomsdayObsidian.copy(alpha = 0.88f))
+                                  .border(1.dp, DoomsdayEmerald, CutCornerShape(6.dp))
+                                  .padding(horizontal = 10.dp, vertical = 5.dp),
                             ) {
-                              Icon(
-                                painter = painterResource(R.drawable.volume_up),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(18.dp),
+                              Box(
+                                modifier =
+                                  Modifier.size(6.dp).clip(CircleShape).background(DoomsdayEmerald),
+                              )
+                              Spacer(modifier = Modifier.width(6.dp))
+                              Text(
+                                text = "ACTIVE",
+                                color = DoomsdayEmeraldGlow,
+                                style =
+                                  MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp,
+                                  ),
                               )
                             }
                           }
@@ -1159,14 +1285,15 @@ fun HomeScreen(
 
                         Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                           Text(
-                            text = if (isNothing) song.title.uppercase() else song.title,
+                            text = song.title.uppercase(),
                             style =
                               if (isNothing) NothingTextStyles.screenTitle.copy(fontSize = 18.sp)
                               else
                                 MaterialTheme.typography.titleLarge.copy(
                                   fontWeight = FontWeight.Bold,
+                                  letterSpacing = 0.6.sp,
                                 ),
-                            color = Color.White,
+                            color = Color(0xFFE5ECE8),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                           )
@@ -1175,7 +1302,9 @@ fun HomeScreen(
                             style =
                               if (isNothing) NothingTextStyles.body
                               else MaterialTheme.typography.titleMedium,
-                            color = Color.White.copy(alpha = 0.8f),
+                            color =
+                              if (isNothing) Color.White.copy(alpha = 0.8f)
+                              else DoomsdayEmeraldGlow.copy(alpha = 0.88f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                           )
@@ -1245,7 +1374,7 @@ fun HomeScreen(
                             contentScale = ContentScale.Crop,
                             modifier =
                               Modifier.size(ListThumbnailSize)
-                                .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                                .clip(CutCornerShape(8.dp)),
                           )
                         } else {
                           Icon(
@@ -1327,7 +1456,7 @@ fun HomeScreen(
                           isPlaying = isPlaying,
                           isSwipeable = false,
                           color = Color.Transparent,
-                          shape = RoundedCornerShape(12.dp),
+                          shape = CutCornerShape(10.dp),
                           trailingContent = {
                             IconButton(
                               onClick = {
@@ -1386,7 +1515,7 @@ fun HomeScreen(
                     thumbnail =
                       recommendation.title.thumbnailUrl?.let { thumbnailUrl ->
                         {
-                          val shape = RoundedCornerShape(ThumbnailCornerRadius)
+                          val shape = CutCornerShape(8.dp)
                           AsyncImage(
                             model = thumbnailUrl,
                             contentDescription = null,
@@ -1438,9 +1567,6 @@ fun HomeScreen(
                 val sectionSongs = rawItems.filterIsInstance<SongItem>()
                 val hasPlayableSongs = sectionSongs.isNotEmpty()
 
-                // A list, as YouTube Music's "Quick picks", only for a section with enough songs to
-                // fill it: a single song took a whole row and looked out of place. Fewer songs
-                // show as covers, like the other sections.
                 val isSongsOnlySection =
                   rawItems.isNotEmpty() &&
                     rawItems.all { it is SongItem } &&
@@ -1450,15 +1576,12 @@ fun HomeScreen(
                   NavigationTitle(
                     title = sectionData.title,
                     label = sectionData.label,
-                    // A picture beside the title only for a section about someone ("Similar to",
-                    // an artist's picks), named by the line above the title: otherwise it was a
-                    // copy of the covers right below it.
                     thumbnail =
                       sectionData.thumbnail
                         ?.takeIf { sectionData.label != null }
                         ?.let { thumbnailUrl ->
                           {
-                            val shape = RoundedCornerShape(ThumbnailCornerRadius)
+                            val shape = CutCornerShape(8.dp)
                             AsyncImage(
                               model = thumbnailUrl,
                               contentDescription = null,
@@ -1521,10 +1644,8 @@ fun HomeScreen(
                           isActive = song.id == mediaMetadata?.id,
                           isPlaying = isPlaying,
                           isSwipeable = false,
-                          // Rows on the background, as on YouTube Music: a filled block with
-                          // dividers made the list heavier than the covers around it.
                           color = Color.Transparent,
-                          shape = RoundedCornerShape(12.dp),
+                          shape = CutCornerShape(10.dp),
                           trailingContent = {
                             IconButton(
                               onClick = {
@@ -1628,7 +1749,6 @@ fun HomeScreen(
         ) {
           item(key = "loading_shimmer") {
             ShimmerHost(modifier = Modifier.animateItem()) {
-              // 1. Quick Picks Skeleton
               Row(
                 modifier =
                   Modifier.horizontalScroll(rememberScrollState())
@@ -1642,13 +1762,12 @@ fun HomeScreen(
                       Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
                         .width(300.dp)
                         .height(360.dp)
-                        .clip(MaterialTheme.shapes.extraLarge)
+                        .clip(CutCornerShape(18.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                   )
                 }
               }
 
-              // 2. Speed Dial Skeleton
               TextPlaceholder(
                 height = 36.dp,
                 modifier = Modifier.padding(12.dp).width(200.dp),
@@ -1663,7 +1782,6 @@ fun HomeScreen(
                 }
               }
 
-              // 3. Generic Row Skeleton
               TextPlaceholder(
                 height = 36.dp,
                 modifier = Modifier.padding(12.dp).width(250.dp),

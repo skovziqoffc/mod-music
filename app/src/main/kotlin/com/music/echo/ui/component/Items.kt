@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -127,14 +128,17 @@ import kotlinx.coroutines.withContext
 
 const val ActiveBoxAlpha = 0.6f
 
+private val DoomsdayEmerald = Color(0xFF00E676)
+private val DoomsdayEmeraldGlow = Color(0xFF7CFFB2)
+private val DoomsdayObsidian = Color(0xFF080D0A)
+private val DoomsdaySteel = Color(0xFF283A30)
+
 @Composable
 fun currentGridThumbnailHeight(): Dp {
   val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
   return if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
 }
 
-// Rows sit on the background by default, as on YouTube Music: the filled cards with dividers
-// made every list heavier than the covers around it. A caller can still pass a color.
 @Composable
 inline fun ListItem(
   modifier: Modifier = Modifier,
@@ -154,7 +158,11 @@ inline fun ListItem(
   val isNothing = MaterialTheme.isNothingTheme
   val nothingTokens = MaterialTheme.nothing
   val effectiveShape =
-    if (isNothing && shape == RectangleShape) RoundedCornerShape(14.dp) else shape
+    when {
+      isNothing && shape == RectangleShape -> RoundedCornerShape(14.dp)
+      !isNothing && shape == RectangleShape -> CutCornerShape(10.dp)
+      else -> shape
+    }
   Row(
     verticalAlignment = Alignment.CenterVertically,
     modifier =
@@ -170,9 +178,9 @@ inline fun ListItem(
               }
             } else {
               when {
-                isActive -> MaterialTheme.colorScheme.secondaryContainer
+                isActive -> Color(0xFF0E2017)
                 isSelected == true && drawHighlight ->
-                  MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                  Color(0xFF00E676).copy(alpha = 0.25f)
                 else -> color
               }
             },
@@ -182,6 +190,12 @@ inline fun ListItem(
             Modifier.border(
               1.dp,
               if (isSelected == true) NothingRed else nothingTokens.border,
+              effectiveShape,
+            )
+          } else if (!isNothing && (isActive || (isSelected == true && drawHighlight))) {
+            Modifier.border(
+              1.1.dp,
+              Color(0xFF00E676).copy(alpha = if (isActive) 0.72f else 0.55f),
               effectiveShape,
             )
           } else {
@@ -203,7 +217,7 @@ inline fun ListItem(
               .align(Alignment.Center)
               .background(
                 Color.Black.copy(alpha = 0.25f),
-                RoundedCornerShape(ThumbnailCornerRadius),
+                if (isNothing) RoundedCornerShape(ThumbnailCornerRadius) else CutCornerShape(8.dp),
               ),
         ) {
           Icon(
@@ -224,7 +238,10 @@ inline fun ListItem(
         style =
           if (isNothing) NothingTextStyles.trackTitle.copy(fontSize = 15.sp)
           else MaterialTheme.typography.bodyMedium,
-        color = if (isNothing) nothingTokens.textPrimary else LocalContentColor.current,
+        color =
+          if (isNothing) nothingTokens.textPrimary
+          else if (isActive) Color(0xFF7CFFB2)
+          else LocalContentColor.current,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -452,6 +469,9 @@ fun SongListItem(
   horizontalPadding: Dp = 16.dp,
 ) {
   val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = true)
+  val thumbShape =
+    if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+    else CutCornerShape(8.dp)
 
   val content: @Composable () -> Unit = {
     ListItem(
@@ -475,7 +495,7 @@ fun SongListItem(
           isSelected = isSelected,
           isActive = isActive,
           isPlaying = isPlaying,
-          shape = RoundedCornerShape(ThumbnailCornerRadius),
+          shape = thumbShape,
           modifier = Modifier.size(ListThumbnailSize),
         )
       },
@@ -526,6 +546,7 @@ fun SongGridItem(
       Text(
         text = song.song.title,
         style = MaterialTheme.typography.bodyLarge,
+        color = if (!MaterialTheme.isNothingTheme && isActive) DoomsdayEmeraldGlow else LocalContentColor.current,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -548,11 +569,14 @@ fun SongGridItem(
     badges = badges,
     thumbnailContent = {
       val gridHeight = currentGridThumbnailHeight()
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
       ItemThumbnail(
         thumbnailUrl = song.thumbnailUrl,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = Modifier.size(gridHeight),
       )
       if (!isActive) {
@@ -586,6 +610,9 @@ fun ArtistListItem(
     subtitle = pluralStringResource(R.plurals.n_song, artist.songCount, artist.songCount),
     badges = badges,
     thumbnailContent = {
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(8.dp)
       AsyncImage(
         model =
           ImageRequest.Builder(LocalContext.current)
@@ -595,7 +622,7 @@ fun ArtistListItem(
             .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
             .build(),
         contentDescription = null,
-        modifier = Modifier.size(ListThumbnailSize).clip(RoundedCornerShape(ThumbnailCornerRadius)),
+        modifier = Modifier.size(ListThumbnailSize).clip(thumbShape),
       )
     },
     trailingContent = trailingContent,
@@ -621,6 +648,10 @@ fun ArtistGridItem(
     subtitle = pluralStringResource(R.plurals.n_song, artist.songCount, artist.songCount),
     badges = badges,
     thumbnailContent = {
+      val isNothing = MaterialTheme.isNothingTheme
+      val thumbShape =
+        if (isNothing) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(14.dp)
       AsyncImage(
         model =
           ImageRequest.Builder(LocalContext.current)
@@ -631,7 +662,13 @@ fun ArtistGridItem(
             .build(),
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(ThumbnailCornerRadius)),
+        modifier =
+          Modifier.fillMaxSize()
+            .clip(thumbShape)
+            .then(
+              if (isNothing) Modifier
+              else Modifier.border(0.9.dp, DoomsdaySteel, thumbShape),
+            ),
       )
     },
     fillMaxWidth = fillMaxWidth,
@@ -694,17 +731,21 @@ fun AlbumListItem(
       ),
     badges = badges,
     thumbnailContent = {
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(8.dp)
       ItemThumbnail(
         thumbnailUrl = album.album.thumbnailUrl,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = Modifier.size(ListThumbnailSize),
       )
     },
     trailingContent = trailingContent,
     shape = shape,
     color = color,
+    isActive = isActive,
     modifier = modifier,
   )
 
@@ -758,6 +799,7 @@ fun AlbumGridItem(
       Text(
         text = album.album.title,
         style = MaterialTheme.typography.bodyLarge,
+        color = if (!MaterialTheme.isNothingTheme && isActive) DoomsdayEmeraldGlow else LocalContentColor.current,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -778,12 +820,15 @@ fun AlbumGridItem(
       val database = LocalDatabase.current
       val playerConnection = LocalPlayerConnection.current ?: return@GridItem
       val scope = rememberCoroutineScope()
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
 
       ItemThumbnail(
         thumbnailUrl = album.album.thumbnailUrl,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
       )
 
       AlbumPlayButton(
@@ -864,6 +909,9 @@ fun PlaylistListItem(
       },
     badges = badges,
     thumbnailContent = {
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(8.dp)
       PlaylistThumbnail(
         thumbnails = playlist.thumbnails,
         size = ListThumbnailSize,
@@ -883,7 +931,7 @@ fun PlaylistListItem(
             modifier = Modifier.size(ListThumbnailSize / 2),
           )
         },
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
       )
     },
     trailingContent = trailingContent,
@@ -973,6 +1021,9 @@ fun PlaylistGridItem(
     badges = badges,
     thumbnailContent = {
       val width = maxWidth
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
       PlaylistThumbnail(
         thumbnails = playlist.thumbnails,
         size = width,
@@ -994,7 +1045,7 @@ fun PlaylistGridItem(
             )
           }
         },
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
       )
     },
     fillMaxWidth = fillMaxWidth,
@@ -1013,6 +1064,9 @@ fun MediaMetadataListItem(
   verticalPadding: Dp = 2.dp,
   trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
+  val thumbShape =
+    if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+    else CutCornerShape(8.dp)
   ListItem(
     title = mediaMetadata.title,
     subtitle =
@@ -1040,7 +1094,7 @@ fun MediaMetadataListItem(
         isSelected = isSelected,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = Modifier.size(ListThumbnailSize),
       )
     },
@@ -1094,6 +1148,9 @@ fun YouTubeListItem(
 ) {
   val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = true)
   val episodeState = if (item is SongItem) rememberEpisodeState(item) else null
+  val thumbShape =
+    if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+    else CutCornerShape(8.dp)
 
   val subtitle =
     when (item) {
@@ -1111,14 +1168,14 @@ fun YouTubeListItem(
       is PlaylistItem -> joinByBullet(item.author?.name, item.songCountText)
     }
   val thumbnailContent: @Composable () -> Unit = {
-    Box(Modifier.size(ListThumbnailSize).clip(RoundedCornerShape(ThumbnailCornerRadius))) {
+    Box(Modifier.size(ListThumbnailSize).clip(thumbShape)) {
       ItemThumbnail(
         thumbnailUrl = item.thumbnail,
         albumIndex = albumIndex,
         isSelected = isSelected,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = Modifier.size(ListThumbnailSize),
       )
       episodeState?.let { EpisodePlayedOverlay(it) }
@@ -1127,7 +1184,6 @@ fun YouTubeListItem(
 
   val content: @Composable () -> Unit = {
     if (episodeState != null) {
-      // Started and played episodes get a progress bar under the subtitle.
       ListItem(
         title = item.title,
         subtitle = {
@@ -1223,6 +1279,7 @@ fun YouTubeGridItem(
       Text(
         text = item.title,
         style = MaterialTheme.typography.bodyLarge,
+        color = if (!MaterialTheme.isNothingTheme && isActive) DoomsdayEmeraldGlow else LocalContentColor.current,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -1258,12 +1315,15 @@ fun YouTubeGridItem(
       val database = LocalDatabase.current
       val playerConnection = LocalPlayerConnection.current ?: return@GridItem
       val scope = rememberCoroutineScope()
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
 
       ItemThumbnail(
         thumbnailUrl = item.thumbnail,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         forceCrop = forceCrop,
       )
 
@@ -1313,11 +1373,14 @@ fun LocalSongsGrid(
     subtitle = subtitle,
     badges = badges,
     thumbnailContent = {
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
       LocalThumbnail(
         thumbnailUrl = thumbnailUrl,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier,
         showCenterPlay = true,
         playButtonVisible = false,
@@ -1345,11 +1408,14 @@ fun LocalArtistsGrid(
     subtitle = subtitle,
     badges = badges,
     thumbnailContent = {
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
       LocalThumbnail(
         thumbnailUrl = thumbnailUrl,
         isActive = false,
         isPlaying = false,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier,
         showCenterPlay = false,
         playButtonVisible = false,
@@ -1377,11 +1443,14 @@ fun LocalAlbumsGrid(
     subtitle = subtitle,
     badges = badges,
     thumbnailContent = {
+      val thumbShape =
+        if (MaterialTheme.isNothingTheme) RoundedCornerShape(ThumbnailCornerRadius)
+        else CutCornerShape(12.dp)
       LocalThumbnail(
         thumbnailUrl = thumbnailUrl,
         isActive = isActive,
         isPlaying = isPlaying,
-        shape = RoundedCornerShape(ThumbnailCornerRadius),
+        shape = thumbShape,
         modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier,
         showCenterPlay = false,
         playButtonVisible = true,
@@ -1405,10 +1474,23 @@ fun ItemThumbnail(
   forceCrop: Boolean = false,
 ) {
   val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+  val isNothing = MaterialTheme.isNothingTheme
 
   Box(
     contentAlignment = Alignment.Center,
-    modifier = modifier.fillMaxSize().aspectRatio(thumbnailRatio).clip(shape),
+    modifier =
+      modifier
+        .fillMaxSize()
+        .aspectRatio(thumbnailRatio)
+        .clip(shape)
+        .then(
+          if (isNothing || albumIndex != null) Modifier
+          else Modifier.border(
+            width = if (isActive) 1.4.dp else 0.8.dp,
+            color = if (isActive) DoomsdayEmerald else DoomsdaySteel.copy(alpha = 0.7f),
+            shape = shape,
+          ),
+        ),
   ) {
     if (albumIndex == null) {
       AsyncImage(
@@ -1426,7 +1508,6 @@ fun ItemThumbnail(
     }
 
     if (albumIndex != null) {
-      val isNothing = MaterialTheme.isNothingTheme
       AnimatedVisibility(
         visible = !isActive,
         enter = fadeIn() + expandIn(expandFrom = Alignment.Center),
@@ -1456,7 +1537,12 @@ fun ItemThumbnail(
     PlayingIndicatorBox(
       isActive = isActive,
       playWhenReady = isPlaying,
-      color = if (albumIndex != null) MaterialTheme.colorScheme.onBackground else Color.White,
+      color =
+        when {
+          !isNothing -> DoomsdayEmerald
+          albumIndex != null -> MaterialTheme.colorScheme.onBackground
+          else -> Color.White
+        },
       modifier =
         Modifier.fillMaxSize()
           .background(
@@ -1482,10 +1568,22 @@ fun LocalThumbnail(
   forceCrop: Boolean = false,
 ) {
   val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+  val isNothing = MaterialTheme.isNothingTheme
 
   Box(
     contentAlignment = Alignment.Center,
-    modifier = modifier.aspectRatio(thumbnailRatio).clip(shape),
+    modifier =
+      modifier
+        .aspectRatio(thumbnailRatio)
+        .clip(shape)
+        .then(
+          if (isNothing) Modifier
+          else Modifier.border(
+            width = if (isActive) 1.4.dp else 0.8.dp,
+            color = if (isActive) DoomsdayEmerald else DoomsdaySteel.copy(alpha = 0.7f),
+            shape = shape,
+          ),
+        ),
   ) {
     AsyncImage(
       model =
@@ -1506,12 +1604,15 @@ fun LocalThumbnail(
         modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f), shape),
       ) {
         if (isPlaying) {
-          PlayingIndicator(color = Color.White, modifier = Modifier.height(24.dp))
+          PlayingIndicator(
+            color = if (isNothing) Color.White else DoomsdayEmerald,
+            modifier = Modifier.height(24.dp),
+          )
         } else {
           Icon(
             painter = painterResource(R.drawable.play),
             contentDescription = null,
-            tint = Color.White,
+            tint = if (isNothing) Color.White else DoomsdayEmerald,
           )
         }
       }
@@ -1524,15 +1625,22 @@ fun LocalThumbnail(
         exit = fadeOut(),
         modifier = Modifier.align(Alignment.Center).padding(8.dp),
       ) {
+        val playShape = if (isNothing) CircleShape else CutCornerShape(8.dp)
         Box(
           contentAlignment = Alignment.Center,
           modifier =
-            Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
+            Modifier.size(36.dp)
+              .clip(playShape)
+              .background(if (isNothing) Color.Black.copy(alpha = 0.6f) else DoomsdayObsidian.copy(alpha = 0.85f))
+              .then(
+                if (isNothing) Modifier
+                else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.65f), playShape),
+              ),
         ) {
           Icon(
             painter = painterResource(R.drawable.play),
             contentDescription = null,
-            tint = Color.White,
+            tint = if (isNothing) Color.White else DoomsdayEmerald,
           )
         }
       }
@@ -1545,17 +1653,22 @@ fun LocalThumbnail(
         exit = fadeOut(),
         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
       ) {
+        val playShape = if (isNothing) CircleShape else CutCornerShape(8.dp)
         Box(
           contentAlignment = Alignment.Center,
           modifier =
             Modifier.size(36.dp)
-              .clip(CircleShape)
-              .background(Color.Black.copy(alpha = ActiveBoxAlpha)),
+              .clip(playShape)
+              .background(if (isNothing) Color.Black.copy(alpha = ActiveBoxAlpha) else DoomsdayObsidian.copy(alpha = 0.85f))
+              .then(
+                if (isNothing) Modifier
+                else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.65f), playShape),
+              ),
         ) {
           Icon(
             painter = painterResource(R.drawable.play),
             contentDescription = null,
-            tint = Color.White,
+            tint = if (isNothing) Color.White else DoomsdayEmerald,
           )
         }
       }
@@ -1575,7 +1688,8 @@ fun PlaylistThumbnail(
   val nothingTokens = MaterialTheme.nothing
   val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
   val borderModifier =
-    if (isNothing) Modifier.border(1.dp, nothingTokens.border, shape) else Modifier
+    if (isNothing) Modifier.border(1.dp, nothingTokens.border, shape)
+    else Modifier.border(0.9.dp, DoomsdaySteel.copy(alpha = 0.8f), shape)
 
   when (thumbnails.size) {
     0 ->
@@ -1585,7 +1699,7 @@ fun PlaylistThumbnail(
           Modifier.size(size)
             .clip(shape)
             .background(
-              if (isNothing) nothingTokens.surface1 else MaterialTheme.colorScheme.surfaceContainer,
+              if (isNothing) nothingTokens.surface1 else DoomsdayObsidian,
             )
             .then(borderModifier),
       ) {
@@ -1633,6 +1747,8 @@ fun PlaylistThumbnail(
 
 @Composable
 fun BoxScope.OverlayPlayButton(visible: Boolean) {
+  val isNothing = MaterialTheme.isNothingTheme
+  val shape = if (isNothing) CircleShape else CutCornerShape(8.dp)
   AnimatedVisibility(
     visible = visible,
     enter = fadeIn(),
@@ -1642,12 +1758,18 @@ fun BoxScope.OverlayPlayButton(visible: Boolean) {
     Box(
       contentAlignment = Alignment.Center,
       modifier =
-        Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = ActiveBoxAlpha)),
+        Modifier.size(36.dp)
+          .clip(shape)
+          .background(if (isNothing) Color.Black.copy(alpha = ActiveBoxAlpha) else DoomsdayObsidian.copy(alpha = 0.85f))
+          .then(
+            if (isNothing) Modifier
+            else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.65f), shape),
+          ),
     ) {
       Icon(
         painter = painterResource(R.drawable.play),
         contentDescription = null,
-        tint = Color.White,
+        tint = if (isNothing) Color.White else DoomsdayEmerald,
         modifier = Modifier.size(20.dp),
       )
     }
@@ -1660,6 +1782,8 @@ fun BoxScope.OverlayEditButton(
   onClick: () -> Unit,
   alignment: Alignment = Alignment.Center,
 ) {
+  val isNothing = MaterialTheme.isNothingTheme
+  val shape = if (isNothing) CircleShape else CutCornerShape(8.dp)
   AnimatedVisibility(
     visible = visible,
     enter = fadeIn(),
@@ -1672,15 +1796,19 @@ fun BoxScope.OverlayEditButton(
       contentAlignment = Alignment.Center,
       modifier =
         Modifier.size(36.dp)
-          .clip(CircleShape)
-          .background(Color.Black.copy(alpha = ActiveBoxAlpha))
+          .clip(shape)
+          .background(if (isNothing) Color.Black.copy(alpha = ActiveBoxAlpha) else DoomsdayObsidian.copy(alpha = 0.85f))
+          .then(
+            if (isNothing) Modifier
+            else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.65f), shape),
+          )
           .padding(0.dp)
           .clickable(onClick = onClick),
     ) {
       Icon(
         painter = painterResource(R.drawable.edit),
         contentDescription = null,
-        tint = Color.White,
+        tint = if (isNothing) Color.White else DoomsdayEmerald,
         modifier = Modifier.size(20.dp),
       )
     }
@@ -1692,6 +1820,8 @@ fun BoxScope.AlbumPlayButton(
   visible: Boolean,
   onClick: () -> Unit,
 ) {
+  val isNothing = MaterialTheme.isNothingTheme
+  val shape = if (isNothing) CircleShape else CutCornerShape(8.dp)
   AnimatedVisibility(
     visible = visible,
     enter = fadeIn(),
@@ -1702,14 +1832,18 @@ fun BoxScope.AlbumPlayButton(
       contentAlignment = Alignment.Center,
       modifier =
         Modifier.size(36.dp)
-          .clip(CircleShape)
-          .background(Color.Black.copy(alpha = ActiveBoxAlpha))
+          .clip(shape)
+          .background(if (isNothing) Color.Black.copy(alpha = ActiveBoxAlpha) else DoomsdayObsidian.copy(alpha = 0.85f))
+          .then(
+            if (isNothing) Modifier
+            else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.65f), shape),
+          )
           .clickable(onClick = onClick),
     ) {
       Icon(
         painter = painterResource(R.drawable.play),
         contentDescription = null,
-        tint = Color.White,
+        tint = if (isNothing) Color.White else DoomsdayEmerald,
       )
     }
   }
@@ -1818,7 +1952,7 @@ object Icon {
     Icon(
       painter = painterResource(R.drawable.favorite),
       contentDescription = null,
-      tint = if (MaterialTheme.isNothingTheme) NothingRed else MaterialTheme.colorScheme.error,
+      tint = if (MaterialTheme.isNothingTheme) NothingRed else DoomsdayEmerald,
       modifier = Modifier.size(18.dp).padding(end = 2.dp),
     )
   }

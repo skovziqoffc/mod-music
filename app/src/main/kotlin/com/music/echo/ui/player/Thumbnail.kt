@@ -1,7 +1,9 @@
 package echo.music.iad1tya.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -50,8 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -111,6 +120,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+
+private val DoomsdayEmerald = Color(0xFF00E676)
+private val DoomsdayEmeraldGlow = Color(0xFF7CFFB2)
+private val DoomsdayObsidian = Color(0xFF070B09)
+private val DoomsdaySteel = Color(0xFF2B3E33)
 
 @Immutable
 data class ThumbnailDimensions(
@@ -292,9 +306,6 @@ fun Thumbnail(
 
   val thumbnailLazyGridState = rememberLazyGridState()
 
-  // The queue is a key too: songs added after the current one (autoplay, "Play next"), moved or
-  // removed must update the swipeable neighbours, or there is no next song to swipe to until the
-  // current song changes.
   val queueWindows by playerConnection.queueWindows.collectAsState()
   val mediaItemsData by
     remember(
@@ -514,9 +525,7 @@ private fun ThumbnailHeader(
 ) {
   val listenTogetherManager = LocalListenTogetherManager.current
   val listenTogetherRoleState = listenTogetherManager?.role?.collectAsState(initial = RoomRole.NONE)
-  val isListenTogetherGuest by
-    listenTogetherManager?.guestPlaybackRestricted?.collectAsState(initial = false)
-      ?: remember { mutableStateOf(false) }
+  val isNothing = MaterialTheme.isNothingTheme
 
   if (listenTogetherRoleState?.value != RoomRole.NONE) {
     Box(
@@ -535,6 +544,51 @@ private fun ThumbnailHeader(
           color = textColor,
         )
       }
+    }
+  } else if (!isNothing) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+      modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 20.dp, bottom = 6.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier.weight(1f)
+            .height(1.dp)
+            .background(
+              Brush.horizontalGradient(listOf(Color.Transparent, DoomsdayEmerald.copy(alpha = 0.55f))),
+            ),
+      )
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+          Modifier.padding(horizontal = 10.dp)
+            .clip(CutCornerShape(6.dp))
+            .background(DoomsdayObsidian.copy(alpha = 0.78f))
+            .border(1.dp, DoomsdayEmerald.copy(alpha = 0.45f), CutCornerShape(6.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+      ) {
+        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(DoomsdayEmerald))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = "DOOMSDAY // AUDIO",
+          color = DoomsdayEmeraldGlow,
+          style =
+            MaterialTheme.typography.labelSmall.copy(
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 1.4.sp,
+            ),
+        )
+      }
+      Box(
+        modifier =
+          Modifier.weight(1f)
+            .height(1.dp)
+            .background(
+              Brush.horizontalGradient(listOf(DoomsdayEmerald.copy(alpha = 0.55f), Color.Transparent)),
+            ),
+      )
     }
   } else {
     Spacer(modifier = Modifier.height(48.dp))
@@ -573,9 +627,21 @@ private fun ThumbnailItem(
       animationSpec =
         infiniteRepeatable(
           animation = tween(20000, easing = LinearEasing),
-          repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+          repeatMode = RepeatMode.Restart,
         ),
       label = "Rotation",
+    )
+
+  val auraPulse by
+    infiniteTransition.animateFloat(
+      initialValue = 0.22f,
+      targetValue = if (isPlaying && isCurrentItem) 0.52f else 0.22f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(2400, easing = FastOutSlowInEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "DoomsdayAuraPulse",
     )
 
   val dataSaverEnabled by rememberPreference(key = DataSaverEnabledKey, defaultValue = false)
@@ -709,19 +775,11 @@ private fun ThumbnailItem(
           if (canvasFetchInFlight) return@LaunchedEffect
           canvasFetchInFlight = true
           try {
-            val playerDurationSec =
-              try {
-                playerConnection.player.duration.takeIf { it > 0 }?.div(1000L)
-              } catch (e: Exception) {
-                null
-              }
-
             val fetched =
               withContext(Dispatchers.IO) {
                 val metadata = item.metadata
                 val albumName =
                   (metadata?.album?.title ?: item.mediaMetadata.albumTitle)?.toString()
-                val duration = metadata?.duration
 
                 val songTitleRaw = item.mediaMetadata.title?.toString() ?: ""
                 val artistNameRaw = item.mediaMetadata.artist?.toString() ?: ""
@@ -773,8 +831,6 @@ private fun ThumbnailItem(
                           ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
                     }
 
-                // Only a real canvas: without one the cover stays. A video of the song from YouTube
-                // was most often its still cover or an audio upload, zoomed in and softer.
                 genuineCanvas
               }
 
@@ -784,7 +840,6 @@ private fun ThumbnailItem(
             val validated = fetched?.let { artwork ->
               if (artwork.isYouTubeSnippet) return@let artwork
               val resultArtist = artwork.artist
-              val resultName = artwork.name
 
               val artistMatches =
                 if (resultArtist != null && requestedArtist.isNotBlank()) {
@@ -876,21 +931,86 @@ private fun ThumbnailItem(
           artworkContent()
         }
       }
-    } else {
+    } else if (rotatingThumbnail) {
       Box(
         modifier =
           Modifier.size(dimensions.thumbnailSize)
+            .drawBehind {
+              drawCircle(
+                brush =
+                  Brush.radialGradient(
+                    colors = listOf(DoomsdayEmerald.copy(alpha = auraPulse), Color.Transparent),
+                    radius = size.minDimension * 0.72f,
+                  ),
+              )
+            }
             .graphicsLayer { rotationZ = rotation }
-            .clip(
-              if (rotatingThumbnail) {
-                MaterialShapes.Clover8Leaf.toShape()
-              } else {
-                RoundedCornerShape(dimensions.cornerRadius)
-              },
-            )
+            .clip(MaterialShapes.Clover8Leaf.toShape())
             .graphicsLayer { rotationZ = -rotation },
       ) {
         artworkContent()
+      }
+    } else {
+      val outerArmorShape = CutCornerShape(20.dp)
+      val innerArtShape = CutCornerShape(16.dp)
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+          Modifier.size(dimensions.thumbnailSize)
+            .drawBehind {
+              drawCircle(
+                brush =
+                  Brush.radialGradient(
+                    colors =
+                      listOf(
+                        DoomsdayEmerald.copy(alpha = auraPulse),
+                        DoomsdayEmerald.copy(alpha = auraPulse * 0.35f),
+                        Color.Transparent,
+                      ),
+                    radius = size.minDimension * 0.75f,
+                  ),
+              )
+            }
+            .clip(outerArmorShape)
+            .background(DoomsdayObsidian.copy(alpha = 0.9f))
+            .border(
+              width = 1.6.dp,
+              brush =
+                Brush.linearGradient(
+                  colors = listOf(DoomsdayEmeraldGlow, DoomsdaySteel, DoomsdayEmerald),
+                ),
+              shape = outerArmorShape,
+            )
+            .drawWithContent {
+              drawContent()
+              val strokePx = 2.4.dp.toPx()
+              val arm = 18.dp.toPx()
+              val inset = 6.dp.toPx()
+              val bracketColor = DoomsdayEmeraldGlow.copy(alpha = 0.85f)
+
+              // Top-left visor bracket
+              drawLine(bracketColor, Offset(inset, inset + arm), Offset(inset, inset), strokePx, StrokeCap.Square)
+              drawLine(bracketColor, Offset(inset, inset), Offset(inset + arm, inset), strokePx, StrokeCap.Square)
+              // Top-right visor bracket
+              drawLine(bracketColor, Offset(size.width - inset - arm, inset), Offset(size.width - inset, inset), strokePx, StrokeCap.Square)
+              drawLine(bracketColor, Offset(size.width - inset, inset), Offset(size.width - inset, inset + arm), strokePx, StrokeCap.Square)
+              // Bottom-left visor bracket
+              drawLine(bracketColor, Offset(inset, size.height - inset - arm), Offset(inset, size.height - inset), strokePx, StrokeCap.Square)
+              drawLine(bracketColor, Offset(inset, size.height - inset), Offset(inset + arm, size.height - inset), strokePx, StrokeCap.Square)
+              // Bottom-right visor bracket
+              drawLine(bracketColor, Offset(size.width - inset - arm, size.height - inset), Offset(size.width - inset, size.height - inset), strokePx, StrokeCap.Square)
+              drawLine(bracketColor, Offset(size.width - inset, size.height - inset - arm), Offset(size.width - inset, size.height - inset), strokePx, StrokeCap.Square)
+            }
+            .padding(5.dp),
+      ) {
+        Box(
+          modifier =
+            Modifier.fillMaxSize()
+              .clip(innerArtShape)
+              .border(0.8.dp, DoomsdayEmerald.copy(alpha = 0.35f), innerArtShape),
+        ) {
+          artworkContent()
+        }
       }
     }
   }
@@ -904,13 +1024,13 @@ private fun HiddenThumbnailPlaceholder(textBackgroundColor: Color, modifier: Mod
     modifier =
       modifier
         .fillMaxSize()
-        .background(if (isNothing) tokens.surface1 else MaterialTheme.colorScheme.surfaceVariant),
+        .background(if (isNothing) tokens.surface1 else DoomsdayObsidian),
     contentAlignment = Alignment.Center,
   ) {
     Icon(
       painter = painterResource(R.drawable.ic_launcher_nobg),
       contentDescription = stringResource(R.string.hide_player_thumbnail),
-      tint = if (isNothing) tokens.textMuted else textBackgroundColor.copy(alpha = 0.7f),
+      tint = if (isNothing) tokens.textMuted else DoomsdayEmerald.copy(alpha = 0.75f),
       modifier = Modifier.size(120.dp),
     )
   }
@@ -928,7 +1048,7 @@ private fun ThumbnailImage(
     modifier =
       modifier
         .fillMaxSize()
-        .background(if (isNothing) tokens.surface1 else MaterialTheme.colorScheme.surfaceVariant),
+        .background(if (isNothing) tokens.surface1 else DoomsdayObsidian),
   ) {
     var currentUrl by remember(artworkUri) { mutableStateOf(artworkUri) }
     AsyncImage(
@@ -944,8 +1064,6 @@ private fun ThumbnailImage(
       error = painterResource(R.drawable.ic_launcher_nobg),
       fallback = painterResource(R.drawable.ic_launcher_nobg),
       onError = {
-        // Walk the same ladder the loader uses: maxresdefault -> hq720 -> hqdefault, instead of
-        // dropping straight to the 480x360 variant that looks soft and squashed on a phone.
         val url = currentUrl
         if (url != null) {
           ytimgFallbackUrl(url)?.let { currentUrl = it }
@@ -974,13 +1092,18 @@ private fun SeekEffectOverlay(seekDirection: String, modifier: Modifier = Modifi
     )
   } else {
     Text(
-      text = seekDirection,
-      color = Color.White,
-      fontSize = 16.sp,
+      text = seekDirection.uppercase(),
+      color = DoomsdayEmeraldGlow,
+      fontSize = 14.sp,
       fontWeight = FontWeight.Bold,
+      letterSpacing = 1.sp,
       textAlign = TextAlign.Center,
       modifier =
-        modifier.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(8.dp),
+        modifier
+          .clip(CutCornerShape(8.dp))
+          .background(DoomsdayObsidian.copy(alpha = 0.88f), CutCornerShape(8.dp))
+          .border(1.dp, DoomsdayEmerald.copy(alpha = 0.7f), CutCornerShape(8.dp))
+          .padding(horizontal = 14.dp, vertical = 8.dp),
     )
   }
 }
