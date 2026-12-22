@@ -28,7 +28,8 @@ import echo.music.iad1tya.constants.AppFont
 import echo.music.iad1tya.constants.SelectedFontKey
 import echo.music.iad1tya.utils.rememberPreference
 
-val DefaultThemeColor = Color(0xFFED5564)
+// Avengers: Doomsday Latverian Emerald
+val DefaultThemeColor = Color(0xFF00E676)
 
 @Composable
 fun echomusicTheme(
@@ -66,10 +67,8 @@ fun echomusicTheme(
       }
     }
 
-  val useSystemDynamicColor =
-    !isNothingTheme &&
-      !isMonochrome &&
-      (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+  // Disabled so phone wallpaper colors never override the Doomsday palette
+  val useSystemDynamicColor = false
 
   val baseColorScheme =
     if (isNothingTheme) {
@@ -83,7 +82,7 @@ fun echomusicTheme(
           style = PaletteStyle.Monochrome,
         )
       remember(dynamicMono) { dynamicMono.toGrayscaleColorScheme() }
-    } else if (useSystemDynamicColor) {
+    } else if (useSystemDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
       rememberDynamicColorScheme(
@@ -95,11 +94,17 @@ fun echomusicTheme(
     }
 
   val colorScheme =
-    remember(baseColorScheme, pureBlack, darkTheme, isMonochrome, isNothingTheme) {
+    remember(baseColorScheme, pureBlack, darkTheme, isMonochrome, isNothingTheme, themeColor) {
+      val themedScheme =
+        if (!isNothingTheme && !isMonochrome && darkTheme && themeColor == DefaultThemeColor) {
+          baseColorScheme.doomsdayArmor()
+        } else {
+          baseColorScheme
+        }
       if (!isNothingTheme && darkTheme && pureBlack) {
-        baseColorScheme.pureBlack(true)
+        themedScheme.pureBlack(true)
       } else {
-        baseColorScheme
+        themedScheme
       }
     }
 
@@ -118,7 +123,11 @@ fun echomusicTheme(
       remember { nothingShapes() }
     } else {
       MaterialTheme.shapes.copy(
-        extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        extraSmall = androidx.compose.foundation.shape.CutCornerShape(6.dp),
+        small = androidx.compose.foundation.shape.CutCornerShape(8.dp),
+        medium = androidx.compose.foundation.shape.CutCornerShape(12.dp),
+        large = androidx.compose.foundation.shape.CutCornerShape(16.dp),
+        extraLarge = androidx.compose.foundation.shape.CutCornerShape(20.dp),
       )
     }
 
@@ -134,6 +143,35 @@ fun echomusicTheme(
     )
   }
 }
+
+fun ColorScheme.doomsdayArmor(): ColorScheme =
+  copy(
+    primary = Color(0xFF00E676),
+    onPrimary = Color(0xFF031A0E),
+    primaryContainer = Color(0xFF0B3B24),
+    onPrimaryContainer = Color(0xFF7CFFB2),
+    secondary = Color(0xFF8FB8A2),
+    onSecondary = Color(0xFF0C1A13),
+    secondaryContainer = Color(0xFF15261E),
+    onSecondaryContainer = Color(0xFFD2E8DC),
+    tertiary = Color(0xFFB8C4BE),
+    onTertiary = Color(0xFF101613),
+    background = Color(0xFF070A08),
+    onBackground = Color(0xFFE5ECE8),
+    surface = Color(0xFF0B0F0D),
+    onSurface = Color(0xFFE5ECE8),
+    surfaceVariant = Color(0xFF17211C),
+    onSurfaceVariant = Color(0xFF9FB0A7),
+    surfaceContainerLowest = Color(0xFF050706),
+    surfaceContainerLow = Color(0xFF0F1512),
+    surfaceContainer = Color(0xFF141C18),
+    surfaceContainerHigh = Color(0xFF1B2620),
+    surfaceContainerHighest = Color(0xFF233029),
+    outline = Color(0xFF2F4238),
+    outlineVariant = Color(0xFF1B2620),
+    error = Color(0xFFFF4D4D),
+    onError = Color(0xFF240404),
+  )
 
 fun Bitmap.extractThemeColor(): Color {
   val colorsToPopulation =
