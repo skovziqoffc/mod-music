@@ -70,7 +70,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -99,7 +101,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -136,11 +137,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -273,6 +274,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+
+private val DoomsdayEmerald = Color(0xFF00E676)
+private val DoomsdayEmeraldGlow = Color(0xFF7CFFB2)
+private val DoomsdayObsidian = Color(0xFF080D0A)
+private val DoomsdaySurface = Color(0xFF101814)
+private val DoomsdaySteel = Color(0xFF283A30)
 
 private data class WavyShape(val sides: Int, val indent: Float, val rotationDegrees: Float) :
   Shape {
@@ -615,13 +622,12 @@ fun BottomSheetPlayer(
         Column(
           modifier =
             Modifier.padding(horizontal = PlayerHorizontalPadding, vertical = 4.dp)
-              .clip(RoundedCornerShape(6.dp))
+              .clip(CutCornerShape(6.dp))
               .background(Color.Black.copy(alpha = 0.45f))
               .padding(6.dp),
         ) {
           Text("AUTOMIX  ${dbg.status}", style = mono, color = Color.White)
           dbg.lastVerdict?.let { verdict ->
-            // How the last transition went: green beat match, amber smooth, red fallback.
             val verdictColor =
               when (dbg.lastVerdictLevel) {
                 echo.music.iad1tya.playback.MusicService.AutomixDebugInfo.VERDICT_BEAT_MATCH -> Color(0xFF69F0AE)
@@ -678,14 +684,8 @@ fun BottomSheetPlayer(
   var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
   val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
 
-  // An automix pick is only a last resort to keep playback going when nothing follows. It must not
-  // be appended while the queue of a song that just started is still loading: a one-item queue
-  // takes the pick right after the current song, and it then sits in front of the whole radio that
-  // arrives a moment later (an unrelated track every time a searched song was skipped). Running it
-  // in composition also meant one append per recomposition instead of one per empty queue.
   LaunchedEffect(canSkipNext, automix.firstOrNull()?.mediaId) {
     if (canSkipNext || automix.isEmpty()) return@LaunchedEffect
-    // Let a queue that just started deliver its first page before treating the queue as empty.
     delay(AUTOMIX_APPEND_GRACE_MS)
     if (playerConnection.player.hasNextMediaItem()) return@LaunchedEffect
     playerConnection.service.addToQueueAutomix(automix[0], 0)
@@ -839,10 +839,10 @@ fun BottomSheetPlayer(
       targetValue =
         when {
           isNothing -> nothingTokens.textPrimary
-          isLocalMedia -> Color.White
+          isLocalMedia -> Color(0xFFE5ECE8)
           playerBackground == PlayerBackgroundStyle.DEFAULT ->
             MaterialTheme.colorScheme.onBackground
-          else -> Color.White
+          else -> Color(0xFFE5ECE8)
         },
       label = "TextBackgroundColor",
     )
@@ -950,10 +950,7 @@ fun BottomSheetPlayer(
                   ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
             }
 
-        val fetched =
-          // Only a real canvas: without one the cover stays. A video of the song from YouTube
-          // was most often its still cover or an audio upload, zoomed in and softer.
-          genuineCanvas
+        val fetched = genuineCanvas
 
         val validated = fetched?.let { artwork ->
           if (artwork.isYouTubeSnippet) return@let artwork
@@ -992,7 +989,7 @@ fun BottomSheetPlayer(
         playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
         playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> {
         when (playerButtonsStyle) {
-          PlayerButtonsStyle.DEFAULT -> Pair(Color.White, Color.Black)
+          PlayerButtonsStyle.DEFAULT -> Pair(DoomsdayEmerald, Color(0xFF031A0E))
           PlayerButtonsStyle.PRIMARY ->
             Pair(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
           PlayerButtonsStyle.TERTIARY ->
@@ -1001,8 +998,7 @@ fun BottomSheetPlayer(
       }
       else -> {
         when (playerButtonsStyle) {
-          PlayerButtonsStyle.DEFAULT ->
-            if (useDarkTheme) Pair(Color.White, Color.Black) else Pair(Color.Black, Color.White)
+          PlayerButtonsStyle.DEFAULT -> Pair(DoomsdayEmerald, Color(0xFF031A0E))
           PlayerButtonsStyle.PRIMARY ->
             Pair(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
           PlayerButtonsStyle.TERTIARY ->
@@ -1015,7 +1011,7 @@ fun BottomSheetPlayer(
     when {
       isNothing -> Pair(nothingTokens.surface1, nothingTokens.textPrimary)
       playerButtonsStyle == PlayerButtonsStyle.DEFAULT ->
-        Pair(Color.White.copy(alpha = 0.2f), Color.White)
+        Pair(DoomsdaySurface.copy(alpha = 0.85f), Color(0xFFE5ECE8))
       playerButtonsStyle == PlayerButtonsStyle.PRIMARY ->
         Pair(
           MaterialTheme.colorScheme.primaryContainer,
@@ -1147,27 +1143,20 @@ fun BottomSheetPlayer(
     }
   }
 
-  // Another song on screen (a mix shows the next one before the player is on it): a drag begun on
-  // the one before is dropped, its position means nothing on this one.
   LaunchedEffect(mediaMetadata?.id) { sliderPosition = null }
 
-  // The bar follows the song being played: position and length are re-read together whenever the
-  // player's state or song changes, and twice a second while it plays. Before, the length was only
-  // refreshed while playing, so a new song kept the previous one's until the next state change.
   LaunchedEffect(isPlaying, playbackState, mediaMetadata?.id, isCasting, isLanRemote) {
-    // A LAN remote shows the other device's position (below).
     if (isCasting || isLanRemote) return@LaunchedEffect
     while (isActive) {
       if (sliderPosition == null) {
         position = playerConnection.displayPosition
         duration =
           echo.music.iad1tya.playback.PlaybackCutoffGuard.computeDisplayDuration(
-            // Only a metadata length that belongs to the song being played.
             mediaMetadata?.takeIf { it.id == playerConnection.player.currentMediaItem?.mediaId }?.duration,
             playerConnection.displayDuration,
           )
       }
-      if (!isPlaying) break // one refresh while paused, then wait for the next change
+      if (!isPlaying) break
       delay(200)
     }
   }
@@ -1186,7 +1175,6 @@ fun BottomSheetPlayer(
     if (isCasting && sliderPosition == null) {
       val timeSinceManualSeek = System.currentTimeMillis() - lastManualSeekTime
       if (timeSinceManualSeek > 1500) {
-
         position = castPosition
         if (castDuration > 0) duration = castDuration
       }
@@ -1243,17 +1231,17 @@ fun BottomSheetPlayer(
   val bottomSheetBackgroundColor =
     when {
       isNothing -> nothingTokens.canvas
-      isLocalMedia -> Color.Black
+      isLocalMedia -> DoomsdayObsidian
       playerBackground in
         listOf(
           PlayerBackgroundStyle.BLUR,
           PlayerBackgroundStyle.GRADIENT,
           PlayerBackgroundStyle.GLOW_ANIMATED,
           PlayerBackgroundStyle.APPLE_MUSIC,
-        ) -> MaterialTheme.colorScheme.surfaceContainer
+        ) -> DoomsdayObsidian
       playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
         playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> Color.Black
-      else -> if (useBlackBackground) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+      else -> if (useBlackBackground) Color.Black else DoomsdayObsidian
     }
 
   val backgroundAlphaProvider = remember(state) { { state.progress.coerceIn(0f, 1f) } }
@@ -1289,7 +1277,16 @@ fun BottomSheetPlayer(
                       modifier = Modifier.fillMaxSize().blur(if (useDarkTheme) 150.dp else 100.dp),
                     )
                     Box(
-                      modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
+                      modifier =
+                        Modifier.fillMaxSize()
+                          .background(
+                            Brush.verticalGradient(
+                              listOf(
+                                Color.Black.copy(alpha = 0.35f),
+                                DoomsdayObsidian.copy(alpha = 0.65f),
+                              ),
+                            ),
+                          ),
                     )
                   }
                 }
@@ -1304,19 +1301,19 @@ fun BottomSheetPlayer(
                 if (colors.isNotEmpty()) {
                   val gradientColorStops =
                     if (colors.size >= 3) {
-                      arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to colors[2])
+                      arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to DoomsdayObsidian)
                     } else {
                       arrayOf(
                         0.0f to colors[0],
-                        0.6f to colors[0].copy(alpha = 0.7f),
-                        1.0f to Color.Black,
+                        0.6f to colors[0].copy(alpha = 0.65f),
+                        1.0f to DoomsdayObsidian,
                       )
                     }
                   Box(
                     Modifier.fillMaxSize()
                       .graphicsLayer { alpha = backgroundAlphaProvider() }
                       .background(Brush.verticalGradient(colorStops = gradientColorStops))
-                      .background(Color.Black.copy(alpha = 0.2f)),
+                      .background(Color.Black.copy(alpha = 0.28f)),
                   )
                 }
               }
@@ -1399,7 +1396,7 @@ fun BottomSheetPlayer(
                         .drawWithCache {
                           val width = size.width
                           val height = size.height
-                          val baseColor = Color(0xFF050505)
+                          val baseColor = Color(0xFF050807)
 
                           val brush1 =
                             Brush.radialGradient(
@@ -1705,7 +1702,24 @@ fun BottomSheetPlayer(
                 }
               }
             }
-            PlayerBackgroundStyle.DEFAULT -> {}
+            PlayerBackgroundStyle.DEFAULT -> {
+              // Subtle Latverian Emerald ambient glow on default obsidian backdrop
+              Box(
+                modifier =
+                  Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = backgroundAlphaProvider() }
+                    .background(
+                      Brush.verticalGradient(
+                        colors =
+                          listOf(
+                            DoomsdayEmerald.copy(alpha = 0.09f),
+                            DoomsdayObsidian,
+                            DoomsdayEmerald.copy(alpha = 0.06f),
+                          ),
+                      ),
+                    ),
+              )
+            }
           }
         }
       }
@@ -1789,7 +1803,7 @@ fun BottomSheetPlayer(
 
       val playPauseRoundness by
         animateDpAsState(
-          targetValue = if (isPlaying) 24.dp else 36.dp,
+          targetValue = if (isPlaying) 14.dp else 20.dp,
           animationSpec = tween(durationMillis = 90, easing = LinearEasing),
           label = "playPauseRoundness",
         )
@@ -1859,12 +1873,18 @@ fun BottomSheetPlayer(
           ->
           if (showLyrics) {
             Row {
+              val lyricsThumbShape =
+                if (isNothing) RoundedCornerShape(ThumbnailCornerRadius) else CutCornerShape(8.dp)
               if (hidePlayerThumbnail) {
                 Box(
                   modifier =
                     Modifier.size(56.dp)
-                      .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                      .background(MaterialTheme.colorScheme.surfaceVariant),
+                      .clip(lyricsThumbShape)
+                      .background(MaterialTheme.colorScheme.surfaceVariant)
+                      .then(
+                        if (isNothing) Modifier
+                        else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.5f), lyricsThumbShape),
+                      ),
                   contentAlignment = Alignment.Center,
                 ) {
                   Icon(
@@ -1878,11 +1898,17 @@ fun BottomSheetPlayer(
                 Box(
                   contentAlignment = Alignment.Center,
                   modifier =
-                    Modifier.size(56.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)).clickable(
-                      enabled = isFullScreen && enableLyricsThumbnailPlayPause,
-                    ) {
-                      playerConnection.togglePlayPause()
-                    },
+                    Modifier.size(56.dp)
+                      .clip(lyricsThumbShape)
+                      .then(
+                        if (isNothing) Modifier
+                        else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.5f), lyricsThumbShape),
+                      )
+                      .clickable(
+                        enabled = isFullScreen && enableLyricsThumbnailPlayPause,
+                      ) {
+                        playerConnection.togglePlayPause()
+                      },
                 ) {
                   AsyncImage(
                     model = mediaMetadata.thumbnailUrl,
@@ -1946,7 +1972,10 @@ fun BottomSheetPlayer(
                     fontWeight = FontWeight.Bold,
                   )
                 } else {
-                  MaterialTheme.typography.titleLarge
+                  MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                  )
                 },
               fontWeight = FontWeight.Bold,
               maxLines = 1,
@@ -1989,7 +2018,7 @@ fun BottomSheetPlayer(
               Icon(
                 painter = painterResource(R.drawable.cast_connected),
                 contentDescription = null,
-                tint = TextBackgroundColor.copy(alpha = 0.7f),
+                tint = if (isNothing) TextBackgroundColor.copy(alpha = 0.7f) else DoomsdayEmerald,
                 modifier = Modifier.size(14.dp),
               )
               Spacer(Modifier.width(4.dp))
@@ -2000,7 +2029,7 @@ fun BottomSheetPlayer(
                   else MaterialTheme.typography.labelMedium,
                 color =
                   if (isNothing) nothingTokens.textSecondary
-                  else TextBackgroundColor.copy(alpha = 0.7f),
+                  else DoomsdayEmeraldGlow,
               )
             }
             Spacer(Modifier.height(2.dp))
@@ -2014,7 +2043,7 @@ fun BottomSheetPlayer(
 
             if (mediaMetadata.artists.any { it.name.isNotBlank() }) {
               val artistTextColor =
-                if (isNothing) nothingTokens.textSecondary else TextBackgroundColor
+                if (isNothing) nothingTokens.textSecondary else Color(0xFF9FB0A7)
               val annotatedString = buildAnnotatedString {
                 mediaMetadata.artists.forEachIndexed { index, artist ->
                   val tag = "artist_${artist.id.orEmpty()}"
@@ -2022,7 +2051,7 @@ fun BottomSheetPlayer(
                   withStyle(
                     SpanStyle(
                       color = artistTextColor,
-                      fontSize = if (isNothing) 15.sp else 16.sp,
+                      fontSize = if (isNothing) 15.sp else 15.sp,
                       fontFamily = if (isNothing) NothingFonts.Sans else null,
                     ),
                   ) {
@@ -2110,9 +2139,9 @@ fun BottomSheetPlayer(
             if (isNothing) {
               CircleShape
             } else {
-              RoundedCornerShape(
-                topStart = 50.dp,
-                bottomStart = 50.dp,
+              CutCornerShape(
+                topStart = 12.dp,
+                bottomStart = 12.dp,
                 topEnd = 3.dp,
                 bottomEnd = 3.dp,
               )
@@ -2122,19 +2151,19 @@ fun BottomSheetPlayer(
             if (isNothing) {
               CircleShape
             } else {
-              RoundedCornerShape(
+              CutCornerShape(
                 topStart = 3.dp,
                 bottomStart = 3.dp,
-                topEnd = 50.dp,
-                bottomEnd = 50.dp,
+                topEnd = 12.dp,
+                bottomEnd = 12.dp,
               )
             }
 
-          val middleShape = if (isNothing) CircleShape else RoundedCornerShape(3.dp)
-          val actionButtonBg = if (isNothing) nothingTokens.surface1 else textButtonColor
-          val actionButtonFg = if (isNothing) nothingTokens.textPrimary else iconButtonColor
-          val actionBorderModifier =
-            if (isNothing) Modifier.border(1.dp, nothingTokens.border, CircleShape) else Modifier
+          val middleShape = if (isNothing) CircleShape else CutCornerShape(4.dp)
+          val actionButtonBg =
+            if (isNothing) nothingTokens.surface1 else DoomsdaySurface.copy(alpha = 0.85f)
+          val actionButtonFg =
+            if (isNothing) nothingTokens.textPrimary else DoomsdayEmerald
 
           Row(
             horizontalArrangement = Arrangement.spacedBy(if (isNothing) 8.dp else 6.dp),
@@ -2151,7 +2180,13 @@ fun BottomSheetPlayer(
                       containerColor = actionButtonBg,
                       contentColor = actionButtonFg,
                     ),
-                  modifier = Modifier.size(42.dp).then(actionBorderModifier),
+                  modifier =
+                    Modifier.size(42.dp)
+                      .border(
+                        1.dp,
+                        if (isNothing) nothingTokens.border else DoomsdayEmerald.copy(alpha = 0.5f),
+                        shareShape,
+                      ),
                 ) {
                   Icon(
                     painter =
@@ -2162,7 +2197,7 @@ fun BottomSheetPlayer(
                       stringResource(
                         if (isFullScreen) R.string.exit_fullscreen else R.string.enter_fullscreen,
                       ),
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(22.dp),
                   )
                 }
               } else {
@@ -2203,25 +2238,31 @@ fun BottomSheetPlayer(
                       containerColor = actionButtonBg,
                       contentColor = actionButtonFg,
                     ),
-                  modifier = Modifier.size(42.dp).then(actionBorderModifier),
+                  modifier =
+                    Modifier.size(42.dp)
+                      .border(
+                        1.dp,
+                        if (isNothing) nothingTokens.border else DoomsdayEmerald.copy(alpha = 0.5f),
+                        shareShape,
+                      ),
                 ) {
                   when (download?.state) {
                     Download.STATE_COMPLETED -> {
                       Icon(
                         painter = painterResource(R.drawable.offline),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                       )
                     }
                     Download.STATE_QUEUED,
                     Download.STATE_DOWNLOADING -> {
-                      CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
+                      CircularWavyProgressIndicator(modifier = Modifier.size(22.dp))
                     }
                     else -> {
                       Icon(
                         painter = painterResource(R.drawable.download),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                       )
                     }
                   }
@@ -2254,12 +2295,18 @@ fun BottomSheetPlayer(
                       containerColor = actionButtonBg,
                       contentColor = actionButtonFg,
                     ),
-                  modifier = Modifier.size(42.dp).then(actionBorderModifier),
+                  modifier =
+                    Modifier.size(42.dp)
+                      .border(
+                        1.dp,
+                        if (isNothing) nothingTokens.border else DoomsdayEmerald.copy(alpha = 0.5f),
+                        favShape,
+                      ),
                 ) {
                   Icon(
                     painter = painterResource(R.drawable.more_horiz),
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(22.dp),
                   )
                 }
               } else {
@@ -2284,16 +2331,15 @@ fun BottomSheetPlayer(
                       ),
                     modifier =
                       Modifier.size(42.dp)
-                        .then(
+                        .border(
+                          1.dp,
                           if (isNothing) {
-                            Modifier.border(
-                              1.dp,
-                              if (isDisliked) NothingRed else nothingTokens.border,
-                              CircleShape,
-                            )
+                            if (isDisliked) NothingRed else nothingTokens.border
                           } else {
-                            Modifier
+                            if (isDisliked) MaterialTheme.colorScheme.error
+                            else DoomsdayEmerald.copy(alpha = 0.5f)
                           },
+                          middleShape,
                         ),
                   ) {
                     Icon(
@@ -2306,7 +2352,7 @@ fun BottomSheetPlayer(
                         if (isDisliked)
                           if (isNothing) NothingRed else MaterialTheme.colorScheme.error
                         else actionButtonFg,
-                      modifier = Modifier.size(22.dp),
+                      modifier = Modifier.size(20.dp),
                     )
                   }
 
@@ -2320,22 +2366,21 @@ fun BottomSheetPlayer(
                       ),
                     modifier =
                       Modifier.size(42.dp)
-                        .then(
+                        .border(
+                          1.dp,
                           if (isNothing) {
-                            Modifier.border(
-                              1.dp,
-                              if (currentSong?.song?.liked == true) NothingRed
-                              else nothingTokens.border,
-                              CircleShape,
-                            )
+                            if (currentSong?.song?.liked == true) NothingRed
+                            else nothingTokens.border
                           } else {
-                            Modifier
+                            if (currentSong?.song?.liked == true) DoomsdayEmerald
+                            else DoomsdayEmerald.copy(alpha = 0.5f)
                           },
+                          favShape,
                         ),
                   ) {
                     HeartBurstIcon(
                       isLiked = currentSong?.song?.liked == true,
-                      iconSize = 24.dp,
+                      iconSize = 22.dp,
                       unlikedColor = actionButtonFg,
                     )
                   }
@@ -2345,11 +2390,15 @@ fun BottomSheetPlayer(
           }
         } else {
           val legacyBg =
-            if (isNothing) nothingTokens.surface1 else textButtonColor.copy(alpha = 0.2f)
-          val legacyFg = if (isNothing) nothingTokens.textPrimary else textButtonColor
-          val legacyShape = if (isNothing) CircleShape else RoundedCornerShape(24.dp)
+            if (isNothing) nothingTokens.surface1 else DoomsdaySurface.copy(alpha = 0.85f)
+          val legacyFg = if (isNothing) nothingTokens.textPrimary else DoomsdayEmerald
+          val legacyShape = if (isNothing) CircleShape else CutCornerShape(10.dp)
           val legacyBorder =
-            if (isNothing) Modifier.border(1.dp, nothingTokens.border, CircleShape) else Modifier
+            Modifier.border(
+              1.dp,
+              if (isNothing) nothingTokens.border else DoomsdayEmerald.copy(alpha = 0.5f),
+              legacyShape,
+            )
 
           AnimatedContent(targetState = showInlineLyrics, label = "DownloadButton") { showLyrics ->
             if (showLyrics) {
@@ -2371,7 +2420,7 @@ fun BottomSheetPlayer(
                       if (isFullScreen) R.string.exit_fullscreen else R.string.enter_fullscreen,
                     ),
                   tint = legacyFg,
-                  modifier = Modifier.align(Alignment.Center).size(24.dp),
+                  modifier = Modifier.align(Alignment.Center).size(22.dp),
                 )
               }
             } else {
@@ -2399,7 +2448,7 @@ fun BottomSheetPlayer(
                   painter = painterResource(R.drawable.more_vert),
                   contentDescription = null,
                   tint = legacyFg,
-                  modifier = Modifier.align(Alignment.Center).size(24.dp),
+                  modifier = Modifier.align(Alignment.Center).size(22.dp),
                 )
               }
             }
@@ -2418,16 +2467,15 @@ fun BottomSheetPlayer(
                       else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
                     else legacyBg,
                   )
-                  .then(
+                  .border(
+                    1.dp,
                     if (isNothing) {
-                      Modifier.border(
-                        1.dp,
-                        if (isDisliked) NothingRed else nothingTokens.border,
-                        CircleShape,
-                      )
+                      if (isDisliked) NothingRed else nothingTokens.border
                     } else {
-                      Modifier
+                      if (isDisliked) MaterialTheme.colorScheme.error
+                      else DoomsdayEmerald.copy(alpha = 0.5f)
                     },
+                    legacyShape,
                   )
                   .clickable(onClick = onToggleDislike),
             ) {
@@ -2440,7 +2488,7 @@ fun BottomSheetPlayer(
                 tint =
                   if (isDisliked) if (isNothing) NothingRed else MaterialTheme.colorScheme.error
                   else legacyFg,
-                modifier = Modifier.align(Alignment.Center).size(22.dp),
+                modifier = Modifier.align(Alignment.Center).size(20.dp),
               )
             }
           }
@@ -2476,7 +2524,7 @@ fun BottomSheetPlayer(
                   painter = painterResource(R.drawable.more_horiz),
                   contentDescription = null,
                   tint = legacyFg,
-                  modifier = Modifier.align(Alignment.Center).size(24.dp),
+                  modifier = Modifier.align(Alignment.Center).size(22.dp),
                 )
               }
             } else {
@@ -2485,17 +2533,14 @@ fun BottomSheetPlayer(
                   Modifier.size(40.dp)
                     .clip(legacyShape)
                     .background(legacyBg)
-                    .then(
+                    .border(
+                      1.dp,
                       if (isNothing) {
-                        Modifier.border(
-                          1.dp,
-                          if (currentSong?.song?.liked == true) NothingRed
-                          else nothingTokens.border,
-                          CircleShape,
-                        )
+                        if (currentSong?.song?.liked == true) NothingRed else nothingTokens.border
                       } else {
-                        Modifier
+                        DoomsdayEmerald.copy(alpha = 0.5f)
                       },
+                      legacyShape,
                     )
                     .clickable(onClick = playerConnection::toggleLike),
               ) {
@@ -2508,7 +2553,7 @@ fun BottomSheetPlayer(
                   contentDescription = null,
                   tint =
                     if (isNothing && currentSong?.song?.liked == true) NothingRed else legacyFg,
-                  modifier = Modifier.align(Alignment.Center).size(24.dp),
+                  modifier = Modifier.align(Alignment.Center).size(22.dp),
                 )
               }
             }
@@ -2586,8 +2631,7 @@ fun BottomSheetPlayer(
               enabled = !isListenTogetherGuest,
               colors =
                 PlayerSliderColors.getSliderColors(
-                  activeColor =
-                    if (useNewPlayerDesign) textButtonColor else textButtonColor.copy(alpha = 0.7f),
+                  activeColor = DoomsdayEmerald,
                   playerBackground = playerBackground,
                   useDarkTheme = useDarkTheme,
                 ),
@@ -2618,9 +2662,7 @@ fun BottomSheetPlayer(
                 modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
                 colors =
                   PlayerSliderColors.getSliderColors(
-                    activeColor =
-                      if (useNewPlayerDesign) textButtonColor
-                      else textButtonColor.copy(alpha = 0.7f),
+                    activeColor = DoomsdayEmerald,
                     playerBackground = playerBackground,
                     useDarkTheme = useDarkTheme,
                   ),
@@ -2648,9 +2690,7 @@ fun BottomSheetPlayer(
                 },
                 colors =
                   PlayerSliderColors.getSliderColors(
-                    activeColor =
-                      if (useNewPlayerDesign) textButtonColor
-                      else textButtonColor.copy(alpha = 0.7f),
+                    activeColor = DoomsdayEmerald,
                     playerBackground = playerBackground,
                     useDarkTheme = useDarkTheme,
                   ),
@@ -2710,9 +2750,7 @@ fun BottomSheetPlayer(
                   trackHeight = trackHeight,
                   colors =
                     PlayerSliderColors.getSliderColors(
-                      activeColor =
-                        if (useNewPlayerDesign) textButtonColor
-                        else textButtonColor.copy(alpha = 0.7f),
+                      activeColor = DoomsdayEmerald,
                       playerBackground = playerBackground,
                       useDarkTheme = useDarkTheme,
                     ),
@@ -2732,7 +2770,7 @@ fun BottomSheetPlayer(
           text = makeTimeString(sliderPosition ?: effectivePosition),
           style =
             if (isNothing) NothingTextStyles.monoTimer else MaterialTheme.typography.labelMedium,
-          color = if (isNothing) nothingTokens.textPrimary else TextBackgroundColor,
+          color = if (isNothing) nothingTokens.textPrimary else DoomsdayEmeraldGlow,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f),
@@ -2759,7 +2797,6 @@ fun BottomSheetPlayer(
                   sampleMime.contains("mp4a") || sampleMime.contains("aac") -> "AAC"
                   sampleMime.contains("mpeg") || sampleMime.contains("mp3") -> "MP3"
                   sampleMime.contains("vorbis") -> "VORBIS"
-                  // Fallbacks if ExoPlayer track format not ready yet:
                   entityCodecs.contains("alac") || entityMime.contains("alac") -> "ALAC"
                   entityCodecs.contains("flac") || entityMime.contains("flac") -> "FLAC"
                   entityCodecs.contains("opus") ||
@@ -2781,14 +2818,9 @@ fun BottomSheetPlayer(
                     localAudioFormat.bitrate
                   localAudioFormat != null && localAudioFormat.averageBitrate > 0 ->
                     localAudioFormat.averageBitrate
-                  // The saved format of a lossless song can be one of a past YouTube play: a song
-                  // preloaded from the addon starts without saving its own. FLAC never runs at
-                  // a YouTube bitrate, so that figure is not shown.
                   (codecStr == "FLAC" || codecStr == "ALAC") &&
                     !(entityCodecs.contains("flac") || entityCodecs.contains("alac")) -> 0
                   localFormatEntity != null && localFormatEntity.bitrate > 0 -> {
-                    // Guard against stale poisoned bitrate (e.g. 1411200 saved for an opus/aac
-                    // stream)
                     if (
                       (codecStr == "OPUS" || codecStr == "AAC") &&
                         localFormatEntity.bitrate > 400000
@@ -2804,7 +2836,6 @@ fun BottomSheetPlayer(
               val bitrateStr =
                 when {
                   rawBitrate > 0 -> "${rawBitrate / 1000} kbps"
-                  // Lossless without a known bitrate: its sample rate says more.
                   (codecStr == "FLAC" || codecStr == "ALAC") &&
                     (localAudioFormat?.sampleRate ?: 0) > 0 ->
                     "%.1f kHz"
@@ -2817,8 +2848,6 @@ fun BottomSheetPlayer(
 
           val isBuffering = playbackState == androidx.media3.common.Player.STATE_BUFFERING
 
-          // Beat-synced automix countdown: beats left until the planned mix point,
-          // ticking with playback position and pulsing at the track's tempo.
           val mixBeatMs = automixDebug?.outBpm?.takeIf { it > 0f }?.let { 60_000f / it } ?: 500f
           val mixBeatsLeft =
             automixDebug?.triggerTimeMs?.let {
@@ -2862,7 +2891,6 @@ fun BottomSheetPlayer(
             )
           }
 
-          // The Mix's one mark: on, coming up (seconds and the next song) or blending.
           echo.music.iad1tya.ui.component.MixStatusPill(
             mixOn = mixOn,
             status = mixStatus,
@@ -2872,29 +2900,29 @@ fun BottomSheetPlayer(
           )
 
           if (sleepTimerEnabled || shouldShowCodecBox) {
-            val badgeShape = if (isNothing) CircleShape else RoundedCornerShape(4.dp)
+            val badgeShape = if (isNothing) CircleShape else CutCornerShape(4.dp)
             Box(
               modifier =
                 Modifier.clip(badgeShape)
                   .background(
                     if (isNothing) nothingTokens.surface1
-                    else TextBackgroundColor.copy(alpha = 0.08f),
+                    else DoomsdaySurface.copy(alpha = 0.85f),
                   )
                   .border(
-                    width = if (isNothing) 1.dp else 0.5.dp,
+                    width = 1.dp,
                     color =
                       if (isNothing) {
                         if (isCrossfading || mixCountdownActive) NothingRed.copy(alpha = 0.7f)
                         else nothingTokens.border
                       } else {
-                        TextBackgroundColor.copy(alpha = 0.12f)
+                        DoomsdayEmerald.copy(alpha = 0.45f)
                       },
                     shape = badgeShape,
                   )
                   .clickable(enabled = sleepTimerEnabled) { showSleepTimerDialog = true }
                   .padding(
-                    horizontal = if (isNothing) 10.dp else 6.dp,
-                    vertical = if (isNothing) 3.dp else 2.dp,
+                    horizontal = if (isNothing) 10.dp else 8.dp,
+                    vertical = if (isNothing) 3.dp else 3.dp,
                   ),
             ) {
               val codecBoxState =
@@ -2919,11 +2947,11 @@ fun BottomSheetPlayer(
                     MaterialTheme.typography.labelSmall.copy(
                       fontSize = 10.sp,
                       fontWeight = FontWeight.Bold,
-                      letterSpacing = 1.sp,
+                      letterSpacing = 1.1.sp,
                     )
                 val codecTint =
                   if (isNothing) nothingTokens.textPrimary
-                  else TextBackgroundColor.copy(alpha = 0.8f)
+                  else DoomsdayEmeraldGlow
                 when (state) {
                   0 -> {
                     Row(
@@ -2971,7 +2999,7 @@ fun BottomSheetPlayer(
                           ),
                         contentDescription = if (isAutomixing) "Automixing" else "Crossfading",
                         tint =
-                          (if (isNothing) NothingRed else TextBackgroundColor).copy(alpha = alpha),
+                          (if (isNothing) NothingRed else DoomsdayEmerald).copy(alpha = alpha),
                         modifier = Modifier.size(12.dp),
                       )
                       Text(
@@ -2979,7 +3007,7 @@ fun BottomSheetPlayer(
                           stringResource(
                               if (isAutomixing) R.string.automixing else R.string.crossfading,
                             )
-                            .let { if (isNothing) it.uppercase() else it },
+                            .uppercase(),
                         style = codecTextStyle,
                         color = codecTint.copy(alpha = alpha),
                         maxLines = 1,
@@ -2997,10 +3025,7 @@ fun BottomSheetPlayer(
                         strokeWidth = 1.5.dp,
                       )
                       Text(
-                        text =
-                          stringResource(R.string.loading).let {
-                            if (isNothing) it.uppercase() else it
-                          },
+                        text = stringResource(R.string.loading).uppercase(),
                         style = codecTextStyle,
                         color = codecTint,
                         maxLines = 1,
@@ -3048,16 +3073,14 @@ fun BottomSheetPlayer(
                         painter = painterResource(R.drawable.graphic_eq),
                         contentDescription = null,
                         tint =
-                          (if (isNothing) NothingRed else TextBackgroundColor).copy(
+                          (if (isNothing) NothingRed else DoomsdayEmerald).copy(
                             alpha = beatAlpha,
                           ),
                         modifier = Modifier.size(12.dp),
                       )
                       Text(
                         text =
-                          stringResource(R.string.automix_mix_in, mixBeatsLeft ?: 0).let {
-                            if (isNothing) it.uppercase() else it
-                          },
+                          stringResource(R.string.automix_mix_in, mixBeatsLeft ?: 0).uppercase(),
                         style = codecTextStyle,
                         color = codecTint.copy(alpha = beatAlpha),
                         maxLines = 1,
@@ -3074,7 +3097,7 @@ fun BottomSheetPlayer(
           text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
           style =
             if (isNothing) NothingTextStyles.monoTimer else MaterialTheme.typography.labelMedium,
-          color = if (isNothing) nothingTokens.textSecondary else TextBackgroundColor,
+          color = if (isNothing) nothingTokens.textSecondary else Color(0xFF9FB0A7),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           textAlign = TextAlign.End,
@@ -3235,10 +3258,20 @@ fun BottomSheetPlayer(
               }
             val mainButtonSquircle =
               if (isNothing) CircleShape
-              else RoundedCornerShape(if (showSeekButtons) 18.dp else 26.dp)
-            val seekButtonSquircle = if (isNothing) CircleShape else RoundedCornerShape(15.dp)
-            val nothingSideBorder =
-              if (isNothing) Modifier.border(1.dp, nothingTokens.border, CircleShape) else Modifier
+              else CutCornerShape(if (showSeekButtons) 12.dp else 18.dp)
+            val seekButtonSquircle = if (isNothing) CircleShape else CutCornerShape(10.dp)
+            val transportBorder =
+              if (isNothing) {
+                Modifier.border(1.dp, nothingTokens.border, CircleShape)
+              } else {
+                Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.45f), mainButtonSquircle)
+              }
+            val seekBorder =
+              if (isNothing) {
+                Modifier.border(1.dp, nothingTokens.border, CircleShape)
+              } else {
+                Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.45f), seekButtonSquircle)
+              }
 
             Row(
               horizontalArrangement =
@@ -3262,7 +3295,7 @@ fun BottomSheetPlayer(
                     contentColor = sideButtonContentColor,
                   ),
                 modifier =
-                  Modifier.size(sideTransportSize).then(nothingSideBorder).graphicsLayer {
+                  Modifier.size(sideTransportSize).then(transportBorder).graphicsLayer {
                     scaleX = backButtonScale
                     scaleY = backButtonScale
                   },
@@ -3286,7 +3319,7 @@ fun BottomSheetPlayer(
                       contentColor = sideButtonContentColor,
                     ),
                   modifier =
-                    Modifier.size(48.dp).then(nothingSideBorder).graphicsLayer {
+                    Modifier.size(48.dp).then(seekBorder).graphicsLayer {
                       scaleX = seekBackScale
                       scaleY = seekBackScale
                     },
@@ -3300,26 +3333,6 @@ fun BottomSheetPlayer(
               } else {
                 Spacer(modifier = Modifier.width(if (isNothing) 20.dp else 16.dp))
               }
-
-              val cookieIndent by
-                animateFloatAsState(
-                  targetValue = if (effectiveIsPlaying && !isNothing) 0.08f else 0f,
-                  animationSpec = tween(durationMillis = 300, easing = LinearEasing),
-                  label = "cookieIndent",
-                )
-
-              val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-              val rotation by
-                infiniteTransition.animateFloat(
-                  initialValue = 0f,
-                  targetValue = 360f,
-                  animationSpec =
-                    infiniteRepeatable(
-                      animation = tween(8000, easing = LinearEasing),
-                      repeatMode = RepeatMode.Restart,
-                    ),
-                  label = "rotation",
-                )
 
               FilledIconButton(
                 onClick = {
@@ -3340,10 +3353,7 @@ fun BottomSheetPlayer(
                     playerConnection.togglePlayPause()
                   }
                 },
-                shape =
-                  if (!isNothing && wavyPlayPause && cookieIndent > 0f)
-                    WavyShape(9, cookieIndent, rotation)
-                  else mainButtonSquircle,
+                shape = mainButtonSquircle,
                 interactionSource = playPauseInteractionSource,
                 colors =
                   IconButtonDefaults.filledIconButtonColors(
@@ -3355,6 +3365,12 @@ fun BottomSheetPlayer(
                     .then(
                       if (isNothing && effectiveIsPlaying) {
                         Modifier.border(2.dp, NothingRed, CircleShape).padding(3.dp)
+                      } else if (!isNothing) {
+                        Modifier.border(
+                          width = if (effectiveIsPlaying) 2.dp else 1.2.dp,
+                          color = if (effectiveIsPlaying) DoomsdayEmeraldGlow else DoomsdayEmerald,
+                          shape = mainButtonSquircle,
+                        )
                       } else {
                         Modifier
                       },
@@ -3402,7 +3418,7 @@ fun BottomSheetPlayer(
                       contentColor = sideButtonContentColor,
                     ),
                   modifier =
-                    Modifier.size(48.dp).then(nothingSideBorder).graphicsLayer {
+                    Modifier.size(48.dp).then(seekBorder).graphicsLayer {
                       scaleX = seekForwardScale
                       scaleY = seekForwardScale
                     },
@@ -3428,7 +3444,7 @@ fun BottomSheetPlayer(
                     contentColor = sideButtonContentColor,
                   ),
                 modifier =
-                  Modifier.size(sideTransportSize).then(nothingSideBorder).graphicsLayer {
+                  Modifier.size(sideTransportSize).then(transportBorder).graphicsLayer {
                     scaleX = nextButtonScale
                     scaleY = nextButtonScale
                   },
@@ -3528,7 +3544,7 @@ fun BottomSheetPlayer(
 
                 Box(
                   modifier =
-                    Modifier.size(100.dp).clip(RoundedCornerShape(playPauseRoundness)).clickable(
+                    Modifier.size(100.dp).clip(CutCornerShape(playPauseRoundness)).clickable(
                       interactionSource = remember { MutableInteractionSource() },
                       indication = null,
                     ) {
@@ -3564,7 +3580,7 @@ fun BottomSheetPlayer(
                         },
                       ),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(TextBackgroundColor),
+                    colorFilter = ColorFilter.tint(DoomsdayEmerald),
                     modifier = Modifier.align(Alignment.Center).size(72.dp),
                   )
                 }
@@ -3691,8 +3707,8 @@ fun BottomSheetPlayer(
                         sliderState = sliderState,
                         colors =
                           SliderDefaults.colors(
-                            activeTrackColor = textButtonColor.copy(alpha = 0.7f),
-                            inactiveTrackColor = textButtonColor.copy(alpha = 0.15f),
+                            activeTrackColor = DoomsdayEmerald.copy(alpha = 0.85f),
+                            inactiveTrackColor = DoomsdaySteel.copy(alpha = 0.5f),
                           ),
                         trackHeight = volumeTrackHeight,
                       )
@@ -3712,11 +3728,6 @@ fun BottomSheetPlayer(
                 )
               }
             }
-
-            val displayBluetoothName =
-              remember(bluetoothDeviceName) {
-                if (bluetoothDeviceName != null) bluetoothDeviceName else bluetoothDeviceName
-              }
 
             var lastNonNullName by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(bluetoothDeviceName) {
@@ -3763,8 +3774,8 @@ fun BottomSheetPlayer(
                       ),
                     contentDescription = null,
                     tint =
-                      if (bluetoothTelemetry.isHighRes) MaterialTheme.colorScheme.primary
-                      else textButtonColor.copy(alpha = 0.7f),
+                      if (bluetoothTelemetry.isHighRes) DoomsdayEmerald
+                      else DoomsdayEmeraldGlow.copy(alpha = 0.7f),
                     modifier =
                       Modifier.size(
                         when {
@@ -3779,8 +3790,8 @@ fun BottomSheetPlayer(
                     text = nameToShow,
                     style = MaterialTheme.typography.labelSmall,
                     color =
-                      if (bluetoothTelemetry.isHighRes) MaterialTheme.colorScheme.primary
-                      else textButtonColor.copy(alpha = 0.7f),
+                      if (bluetoothTelemetry.isHighRes) DoomsdayEmerald
+                      else DoomsdayEmeraldGlow.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
@@ -3956,7 +3967,7 @@ fun BottomSheetPlayer(
           if (useBlackBackground) {
             Color.Black
           } else {
-            MaterialTheme.colorScheme.surface
+            DoomsdayObsidian
           },
         onBackgroundColor = onBackgroundColor,
         TextBackgroundColor = TextBackgroundColor,
@@ -4016,7 +4027,7 @@ fun InlineLyricsView(
   }
 
   Box(
-    modifier = modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+    modifier = modifier.fillMaxSize().clip(CutCornerShape(12.dp)),
     contentAlignment = Alignment.Center,
   ) {
     when {
@@ -4066,7 +4077,7 @@ fun MoreActionsButton(
 
   Box(
     modifier =
-      Modifier.size(40.dp).clip(RoundedCornerShape(24.dp)).background(textButtonColor).clickable {
+      Modifier.size(40.dp).clip(CutCornerShape(10.dp)).background(textButtonColor).clickable {
         menuState.show {
           PlayerMenu(
             mediaMetadata = mediaMetadata,
@@ -4102,7 +4113,7 @@ private fun PlayerMoreMenuButton(
   Box(
     contentAlignment = Alignment.Center,
     modifier =
-      Modifier.size(40.dp).clip(RoundedCornerShape(24.dp)).background(textButtonColor).clickable {
+      Modifier.size(40.dp).clip(CutCornerShape(10.dp)).background(textButtonColor).clickable {
         menuState.show {
           PlayerMenu(
             mediaMetadata = mediaMetadata,
@@ -4251,15 +4262,16 @@ fun PlayerTopPill(
 
   val isNothing = MaterialTheme.isNothingTheme
   val tokens = MaterialTheme.nothing
-  val pillContainerColor = if (isNothing) tokens.surface1 else Color.Transparent
-  val pillBorderColor = if (isNothing) tokens.border else contentColor.copy(alpha = 0.28f)
-  val selectedBgColor = if (isNothing) tokens.surface2 else Color.Transparent
-  val effectiveContentColor = if (isNothing) tokens.textPrimary else contentColor
+  val pillShape = if (isNothing) CircleShape else CutCornerShape(8.dp)
+  val pillContainerColor = if (isNothing) tokens.surface1 else DoomsdaySurface.copy(alpha = 0.78f)
+  val pillBorderColor = if (isNothing) tokens.border else DoomsdayEmerald.copy(alpha = 0.48f)
+  val selectedBgColor = if (isNothing) tokens.surface2 else DoomsdayEmerald.copy(alpha = 0.16f)
+  val effectiveContentColor = if (isNothing) tokens.textPrimary else DoomsdayEmeraldGlow
   val unselectedContentColor =
-    if (isNothing) tokens.textSecondary else contentColor.copy(alpha = 0.65f)
+    if (isNothing) tokens.textSecondary else contentColor.copy(alpha = 0.7f)
 
   Surface(
-    shape = CircleShape,
+    shape = pillShape,
     color = pillContainerColor,
     contentColor = effectiveContentColor,
     border = BorderStroke(1.dp, pillBorderColor),
@@ -4348,11 +4360,12 @@ private fun PillTabItem(
   onClick: () -> Unit,
 ) {
   val isNothing = MaterialTheme.isNothingTheme
+  val tabShape = if (isNothing) CircleShape else CutCornerShape(6.dp)
   val backgroundModifier =
     if (isSelected) {
       Modifier.background(
         color = selectedBgColor,
-        shape = CircleShape,
+        shape = tabShape,
       )
     } else {
       Modifier
@@ -4361,7 +4374,7 @@ private fun PillTabItem(
   Row(
     verticalAlignment = Alignment.CenterVertically,
     modifier =
-      Modifier.clip(CircleShape)
+      Modifier.clip(tabShape)
         .then(backgroundModifier)
         .clickable(role = Role.Tab, onClick = onClick)
         .padding(horizontal = 11.dp, vertical = 6.dp),
@@ -4380,16 +4393,16 @@ private fun PillTabItem(
     )
     Spacer(Modifier.width(5.dp))
     Text(
-      text = if (isNothing) title.uppercase() else title,
+      text = title.uppercase(),
       maxLines = 1,
       style =
         if (isNothing) {
           NothingTextStyles.monoBadge
         } else {
           MaterialTheme.typography.labelMedium.copy(
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 12.sp,
-            letterSpacing = 0.15.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 11.5.sp,
+            letterSpacing = 0.85.sp,
           )
         },
       color = if (isSelected) contentColor else unselectedContentColor,
@@ -4399,7 +4412,7 @@ private fun PillTabItem(
       Icon(
         imageVector = Icons.Rounded.ChevronRight,
         contentDescription = null,
-        tint = if (isSelected) contentColor.copy(alpha = 0.8f) else unselectedContentColor,
+        tint = if (isSelected) contentColor.copy(alpha = 0.85f) else unselectedContentColor,
         modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = trailingChevronRotation },
       )
     }
@@ -4428,9 +4441,10 @@ private fun BestPartPill(
   val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
   val isNothing = MaterialTheme.isNothingTheme
   val tokens = MaterialTheme.nothing
-  val pillContainerColor = if (isNothing) tokens.surface1 else Color.Transparent
-  val pillBorderColor = if (isNothing) tokens.border else contentColor.copy(alpha = 0.28f)
-  val effectiveContentColor = if (isNothing) tokens.textPrimary else contentColor
+  val pillShape = if (isNothing) CircleShape else CutCornerShape(8.dp)
+  val pillContainerColor = if (isNothing) tokens.surface1 else DoomsdaySurface.copy(alpha = 0.78f)
+  val pillBorderColor = if (isNothing) tokens.border else DoomsdayEmerald.copy(alpha = 0.48f)
+  val effectiveContentColor = if (isNothing) tokens.textPrimary else DoomsdayEmeraldGlow
 
   var bestPartMs by remember(songId) { mutableStateOf<Long?>(null) }
   LaunchedEffect(songId, durationMs, isLocal) {
@@ -4482,7 +4496,7 @@ private fun BestPartPill(
     val label = stringResource(R.string.best_part)
     val description = stringResource(R.string.best_part_description)
     Surface(
-      shape = CircleShape,
+      shape = pillShape,
       color = pillContainerColor,
       contentColor = effectiveContentColor,
       border = BorderStroke(1.dp, pillBorderColor),
@@ -4494,7 +4508,7 @@ private fun BestPartPill(
         Row(
           verticalAlignment = Alignment.CenterVertically,
           modifier =
-            Modifier.clip(CircleShape)
+            Modifier.clip(pillShape)
               .clickable(
                 role = androidx.compose.ui.semantics.Role.Button,
                 onClick = {
@@ -4517,16 +4531,16 @@ private fun BestPartPill(
           )
           Spacer(Modifier.width(5.dp))
           Text(
-            text = if (isNothing) label.uppercase() else label,
+            text = label.uppercase(),
             maxLines = 1,
             style =
               if (isNothing) {
                 NothingTextStyles.monoBadge
               } else {
                 MaterialTheme.typography.labelMedium.copy(
-                  fontWeight = FontWeight.Medium,
-                  fontSize = 12.sp,
-                  letterSpacing = 0.15.sp,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 11.5.sp,
+                  letterSpacing = 0.85.sp,
                 )
               },
             color = effectiveContentColor,
@@ -4537,5 +4551,5 @@ private fun BestPartPill(
   }
 }
 
-/** How long an empty queue waits for a page that just started before an automix pick fills in. */
 private const val AUTOMIX_APPEND_GRACE_MS = 3_000L
+

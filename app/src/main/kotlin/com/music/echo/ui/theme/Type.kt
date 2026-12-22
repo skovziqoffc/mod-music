@@ -121,91 +121,95 @@ val PlusJakartaSansFontFamily =
   )
 
 @OptIn(ExperimentalTextApi::class)
-fun getTypography(brandFont: FontFamily, plainFont: FontFamily = FontFamily.Default): Typography =
-  Typography(
+fun getTypography(brandFont: FontFamily, plainFont: FontFamily = FontFamily.Default): Typography {
+  // Default to sharp geometric Outfit for the Doomsday HUD look
+  val hudFont = if (brandFont == FontFamily.Default) OutfitFontFamily else brandFont
+  val bodyFont = if (plainFont == FontFamily.Default) OutfitFontFamily else plainFont
+
+  return Typography(
     displayLarge =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 57.sp,
         lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.5).sp,
       ),
     displayMedium =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 45.sp,
         lineHeight = 52.sp,
         letterSpacing = 0.sp,
       ),
     displaySmall =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.2.sp,
       ),
     headlineLarge =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.4.sp,
       ),
     headlineMedium =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.3.sp,
       ),
     headlineSmall =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 32.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.25.sp,
       ),
     titleLarge =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Normal,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.3.sp,
       ),
     titleMedium =
       TextStyle(
-        fontFamily = brandFont,
-        fontWeight = FontWeight.Medium,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.35.sp,
       ),
     titleSmall =
       TextStyle(
-        fontFamily = brandFont,
+        fontFamily = hudFont,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.3.sp,
       ),
     bodyLarge =
       TextStyle(
-        fontFamily = plainFont,
+        fontFamily = bodyFont,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.35.sp,
       ),
     bodyMedium =
       TextStyle(
-        fontFamily = plainFont,
+        fontFamily = bodyFont,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -213,123 +217,126 @@ fun getTypography(brandFont: FontFamily, plainFont: FontFamily = FontFamily.Defa
       ),
     bodySmall =
       TextStyle(
-        fontFamily = plainFont,
+        fontFamily = bodyFont,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.4.sp,
+        fontFeatureSettings = "tnum",
       ),
     labelLarge =
       TextStyle(
-        fontFamily = plainFont,
-        fontWeight = FontWeight.Medium,
+        fontFamily = hudFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.6.sp,
       ),
     labelMedium =
       TextStyle(
-        fontFamily = plainFont,
+        fontFamily = hudFont,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.7.sp,
       ),
     labelSmall =
       TextStyle(
-        fontFamily = plainFont,
+        fontFamily = hudFont,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.8.sp,
+        fontFeatureSettings = "tnum",
       ),
   )
+}
 
 val AppTypography =
   Typography(
     displayLarge =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 57.sp,
         lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.5).sp,
       ),
     displayMedium =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 45.sp,
         lineHeight = 52.sp,
         letterSpacing = 0.sp,
       ),
     displaySmall =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.2.sp,
       ),
     headlineLarge =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.4.sp,
       ),
     headlineMedium =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.3.sp,
       ),
     headlineSmall =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 32.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.25.sp,
       ),
     titleLarge =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = 0.3.sp,
       ),
     titleMedium =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.35.sp,
       ),
     titleSmall =
       TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.3.sp,
       ),
     bodyLarge =
       TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.35.sp,
       ),
     bodyMedium =
       TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -337,34 +344,36 @@ val AppTypography =
       ),
     bodySmall =
       TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.4.sp,
+        fontFeatureSettings = "tnum",
       ),
     labelLarge =
       TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.6.sp,
       ),
     labelMedium =
       TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.7.sp,
       ),
     labelSmall =
       TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.8.sp,
+        fontFeatureSettings = "tnum",
       ),
   )

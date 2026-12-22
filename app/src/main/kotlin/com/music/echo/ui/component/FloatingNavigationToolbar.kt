@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -89,6 +91,11 @@ import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
 import kotlinx.coroutines.launch
+
+private val DoomsdayEmerald = Color(0xFF00E676)
+private val DoomsdayObsidian = Color(0xFF090E0B)
+private val DoomsdaySteel = Color(0xFF283A30)
+private val DoomsdayMutedSilver = Color(0xFF8FA197)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,37 +132,41 @@ fun FloatingNavigationToolbar(
     when {
       isNothing -> tokens.surface1
       pureBlack -> Color.Black
-      else -> MaterialTheme.colorScheme.surfaceContainerHigh
+      else -> DoomsdayObsidian.copy(alpha = 0.95f)
     }
   val toolbarColors =
     FloatingToolbarDefaults.standardFloatingToolbarColors(
       toolbarContainerColor = androidx.compose.ui.graphics.Color.Transparent,
     )
 
-  val outlineColor = if (isNothing) tokens.border else MaterialTheme.colorScheme.outline
   val glassConfig = LocalGlassEffectConfig.current
   val useGlass = !isNothing && glassConfig.isEnabledFor(GlassComponent.NAV_BAR)
 
+  val doomsdayDockShape = CutCornerShape(14.dp)
+  val doomsdayBorderBrush =
+    Brush.horizontalGradient(
+      colors = listOf(DoomsdayEmerald.copy(alpha = 0.8f), DoomsdaySteel, DoomsdayEmerald.copy(alpha = 0.8f)),
+    )
+
   val toolbarModifier =
-    if (useGlass) {
-        androidx.compose.ui.Modifier.clip(
-            androidx.compose.foundation.shape.RoundedCornerShape(percent = 50),
-          )
-          .liquidGlass(
-            config = glassConfig,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50),
-          )
-      } else {
-        androidx.compose.ui.Modifier.clip(
-            androidx.compose.foundation.shape.RoundedCornerShape(percent = 50),
-          )
+    when {
+      isNothing && useGlass ->
+        Modifier.clip(RoundedCornerShape(percent = 50))
+          .liquidGlass(config = glassConfig, shape = RoundedCornerShape(percent = 50))
+          .border(1.dp, tokens.border, RoundedCornerShape(percent = 50))
+      isNothing ->
+        Modifier.clip(RoundedCornerShape(percent = 50))
           .background(toolbarContainerColor)
-      }
-      .border(
-        1.dp,
-        if (isNothing) tokens.border else outlineColor.copy(alpha = 0.3f),
-        androidx.compose.foundation.shape.RoundedCornerShape(percent = 50),
-      )
+          .border(1.dp, tokens.border, RoundedCornerShape(percent = 50))
+      useGlass ->
+        Modifier.clip(doomsdayDockShape)
+          .liquidGlass(config = glassConfig, shape = doomsdayDockShape)
+          .border(1.2.dp, doomsdayBorderBrush, doomsdayDockShape)
+      else ->
+        Modifier.clip(doomsdayDockShape)
+          .background(toolbarContainerColor)
+          .border(1.2.dp, doomsdayBorderBrush, doomsdayDockShape)
+    }
 
   val hasOverflowMenu =
     (onShuffleClick != null && shuffleIconRes != null) ||
@@ -344,6 +355,9 @@ private fun ToolbarItemsContainer(
       label = "pillOffset",
     )
 
+  val isNothing = MaterialTheme.isNothingTheme
+  val pillShape = if (isNothing) RoundedCornerShape(24.dp) else CutCornerShape(10.dp)
+
   Box(modifier = Modifier.height(IntrinsicSize.Min)) {
     Box(modifier = Modifier.matchParentSize()) {
       if (targetWidth > 0.dp) {
@@ -354,7 +368,11 @@ private fun ToolbarItemsContainer(
               .fillMaxHeight()
               .background(
                 color = floatingToolbarSelectedItemContainerColor(pureBlack),
-                shape = RoundedCornerShape(24.dp),
+                shape = pillShape,
+              )
+              .then(
+                if (isNothing) Modifier
+                else Modifier.border(1.dp, DoomsdayEmerald.copy(alpha = 0.55f), pillShape),
               ),
         )
       }
@@ -443,27 +461,25 @@ fun FloatingToolbarOverflowMenuButton(
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
         containerColor =
-          if (isNothingSheet) sheetTokens.surface1 else MaterialTheme.colorScheme.surfaceContainer,
+          if (isNothingSheet) sheetTokens.surface1 else DoomsdayObsidian,
       ) {
         Column(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Text(
-            text =
-              if (isNothingSheet) stringResource(R.string.more_options).uppercase()
-              else stringResource(R.string.more_options),
+            text = stringResource(R.string.more_options).uppercase(),
             style =
               if (isNothingSheet) {
                 NothingTextStyles.sectionHeader.copy(fontSize = 16.sp)
               } else {
                 MaterialTheme.typography.headlineSmall.copy(
                   fontWeight = FontWeight.Bold,
-                  letterSpacing = 0.5.sp,
+                  letterSpacing = 1.2.sp,
                 )
               },
             color =
-              if (isNothingSheet) sheetTokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+              if (isNothingSheet) sheetTokens.textPrimary else DoomsdayEmerald,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
           )
@@ -563,7 +579,8 @@ private fun FloatingNavigationToolbarItem(
   onLongClick: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
-  val shape = RoundedCornerShape(24.dp)
+  val isNothing = MaterialTheme.isNothingTheme
+  val shape = if (isNothing) RoundedCornerShape(24.dp) else CutCornerShape(10.dp)
   val showLabel = selected && showSelectedLabel
   val transition = updateTransition(targetState = selected, label = "navItem_${screen.route}")
 
@@ -630,7 +647,7 @@ private fun FloatingNavigationToolbarItem(
         .widthIn(min = 48.dp)
         .padding(
           horizontal = horizontalPadding,
-          vertical = if (MaterialTheme.isNothingTheme) 8.dp else 12.dp,
+          vertical = if (isNothing) 8.dp else 12.dp,
         ),
     horizontalArrangement = Arrangement.Center,
     verticalAlignment = Alignment.CenterVertically,
@@ -652,7 +669,7 @@ private fun FloatingNavigationToolbarItem(
           tint = contentColor,
         )
       }
-      if (MaterialTheme.isNothingTheme && selected) {
+      if (isNothing && selected) {
         Spacer(modifier = Modifier.size(2.dp))
         Box(
           modifier = Modifier.size(4.dp).clip(CircleShape).background(NothingRed),
@@ -696,13 +713,11 @@ private fun FloatingNavigationToolbarItem(
       Row(verticalAlignment = Alignment.CenterVertically) {
         Spacer(modifier = Modifier.size(8.dp))
         Text(
-          text =
-            if (MaterialTheme.isNothingTheme) stringResource(screen.titleId).uppercase()
-            else stringResource(screen.titleId),
+          text = stringResource(screen.titleId).uppercase(),
           color = contentColor,
           style =
-            if (MaterialTheme.isNothingTheme) NothingTextStyles.monoBadge.copy(fontSize = 11.sp)
-            else MaterialTheme.typography.labelLarge,
+            if (isNothing) NothingTextStyles.monoBadge.copy(fontSize = 11.sp)
+            else MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp, letterSpacing = 0.9.sp),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -716,38 +731,38 @@ private fun floatingToolbarContainerColor(pureBlack: Boolean): Color {
   return when {
     MaterialTheme.isNothingTheme -> MaterialTheme.nothing.surface1
     pureBlack -> Color.Black
-    else -> MaterialTheme.colorScheme.surfaceContainer
+    else -> DoomsdayObsidian
   }
 }
 
 @Composable
 private fun floatingToolbarFabContainerColor(pureBlack: Boolean): Color {
   return if (MaterialTheme.isNothingTheme) MaterialTheme.nothing.surface2
-  else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+  else DoomsdayEmerald.copy(alpha = 0.16f)
 }
 
 @Composable
 private fun floatingToolbarFabContentColor(pureBlack: Boolean): Color {
   return if (MaterialTheme.isNothingTheme) MaterialTheme.nothing.textPrimary
-  else MaterialTheme.colorScheme.onSurface
+  else DoomsdayEmerald
 }
 
 @Composable
 private fun floatingToolbarSelectedItemContainerColor(pureBlack: Boolean): Color {
   return if (MaterialTheme.isNothingTheme) MaterialTheme.nothing.surface2
-  else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+  else DoomsdayEmerald.copy(alpha = 0.16f)
 }
 
 @Composable
 private fun floatingToolbarSelectedItemContentColor(pureBlack: Boolean): Color {
   return if (MaterialTheme.isNothingTheme) MaterialTheme.nothing.textPrimary
-  else MaterialTheme.colorScheme.onSurface
+  else DoomsdayEmerald
 }
 
 @Composable
 private fun floatingToolbarItemContentColor(pureBlack: Boolean): Color {
   return if (MaterialTheme.isNothingTheme) MaterialTheme.nothing.textSecondary
-  else MaterialTheme.colorScheme.onSurfaceVariant
+  else DoomsdayMutedSilver
 }
 
 @Composable
@@ -758,6 +773,7 @@ private fun FloatingNavigationToolbarActionItem(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isNothing = MaterialTheme.isNothingTheme
   val interactionSource = remember { MutableInteractionSource() }
   val isPressed by interactionSource.collectIsPressedAsState()
   val pressScale by
@@ -775,7 +791,7 @@ private fun FloatingNavigationToolbarActionItem(
     modifier =
       modifier
         .scale(pressScale)
-        .clip(RoundedCornerShape(24.dp))
+        .clip(if (isNothing) RoundedCornerShape(24.dp) else CutCornerShape(10.dp))
         .clickable(
           interactionSource = interactionSource,
           indication = LocalIndication.current,

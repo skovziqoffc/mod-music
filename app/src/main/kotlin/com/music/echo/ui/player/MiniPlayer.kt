@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -146,6 +147,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val DoomsdayEmerald = Color(0xFF00E676)
+private val DoomsdayObsidian = Color(0xFF090E0B)
+private val DoomsdaySteel = Color(0xFF283A30)
+
 private data class PolygonCookieShape(val sides: Int, val indent: Float) : Shape {
   override fun createOutline(
     size: Size,
@@ -231,8 +236,14 @@ fun MiniPlayer(
         isNothing -> if (tokens.isDark) tokens.canvas else tokens.surface1
         useGlass -> Color.Transparent
         pureBlack -> Color.Black
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> DoomsdayObsidian.copy(alpha = 0.94f)
       }
+
+    val doomsdayBarShape = CutCornerShape(14.dp)
+    val doomsdayBorderBrush =
+      Brush.horizontalGradient(
+        colors = listOf(DoomsdayEmerald.copy(alpha = 0.75f), DoomsdaySteel, DoomsdayEmerald.copy(alpha = 0.75f)),
+      )
 
     val tabBarContentModifier =
       when {
@@ -242,10 +253,14 @@ fun MiniPlayer(
             .border(1.dp, tokens.border, RoundedCornerShape(percent = 50))
         useGlass ->
           Modifier.liquidGlass(
-            config = glassConfig,
-            shape = RoundedCornerShape(percent = 50),
-          )
-        else -> Modifier.clip(RoundedCornerShape(percent = 50)).background(bgTint)
+              config = glassConfig,
+              shape = doomsdayBarShape,
+            )
+            .border(1.dp, doomsdayBorderBrush, doomsdayBarShape)
+        else ->
+          Modifier.clip(doomsdayBarShape)
+            .background(bgTint)
+            .border(1.2.dp, doomsdayBorderBrush, doomsdayBarShape)
       }
 
     Box(
@@ -343,7 +358,7 @@ private fun NewMiniPlayer(
       isNothing -> if (tokens.isDark) tokens.canvas else tokens.surface1
       useGlass -> Color.Transparent
       pureBlack -> Color.Black
-      else -> MaterialTheme.colorScheme.surfaceContainerHigh
+      else -> DoomsdayObsidian.copy(alpha = 0.95f)
     }
 
   val playbackState by playerConnection.playbackState.collectAsState()
@@ -411,13 +426,6 @@ private fun NewMiniPlayer(
   )
 
   val isDynamicBackground = !isNothing && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
-  val backgroundColor =
-    when {
-      isNothing -> if (tokens.isDark) tokens.canvas else tokens.surface1
-      useGlass -> Color.Transparent
-      pureBlack && useDarkTheme -> Color.Black
-      else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
 
   val primaryColor =
     when {
@@ -425,7 +433,7 @@ private fun NewMiniPlayer(
       useGlass && glassConfig.textColor != androidx.compose.ui.graphics.Color.Unspecified ->
         glassConfig.textColor
       isDynamicBackground && !useGlass -> androidx.compose.ui.graphics.Color.White
-      else -> androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+      else -> DoomsdayEmerald
     }
   val onPrimaryColor =
     when {
@@ -433,7 +441,7 @@ private fun NewMiniPlayer(
       useGlass && glassConfig.textColor != androidx.compose.ui.graphics.Color.Unspecified ->
         glassConfig.textColor
       isDynamicBackground && !useGlass -> androidx.compose.ui.graphics.Color.Black
-      else -> androidx.compose.material3.MaterialTheme.colorScheme.surface
+      else -> Color(0xFF031A0E)
     }
   val outlineColor =
     when {
@@ -442,7 +450,7 @@ private fun NewMiniPlayer(
         glassConfig.textColor.copy(alpha = 0.5f)
       isDynamicBackground && !useGlass ->
         androidx.compose.ui.graphics.Color.White.copy(alpha = 0.5f)
-      else -> androidx.compose.material3.MaterialTheme.colorScheme.outline
+      else -> DoomsdayEmerald.copy(alpha = 0.6f)
     }
   val onSurfaceColor =
     when {
@@ -450,7 +458,7 @@ private fun NewMiniPlayer(
       useGlass && glassConfig.textColor != androidx.compose.ui.graphics.Color.Unspecified ->
         glassConfig.textColor
       isDynamicBackground && !useGlass -> androidx.compose.ui.graphics.Color.White
-      else -> androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+      else -> Color(0xFFE5ECE8)
     }
   val errorColor = if (isNothing) NothingRed else MaterialTheme.colorScheme.error
 
@@ -477,7 +485,7 @@ private fun NewMiniPlayer(
         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
         .padding(start = animatedStartPadding, end = 12.dp)
         .wrapContentWidth(Alignment.CenterHorizontally)
-        .widthIn(max = if (isTabletLandscape) 480.dp else if (isNothing) 420.dp else 340.dp)
+        .widthIn(max = if (isTabletLandscape) 480.dp else if (isNothing) 420.dp else 360.dp)
         .height(MiniPlayerHeight)
         .let { baseModifier ->
           if (swipeThumbnail) {
@@ -546,17 +554,24 @@ private fun NewMiniPlayer(
           .height(MiniPlayerHeight)
           .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
           .let { m ->
-            val shape = RoundedCornerShape(percent = 50)
-            if (useGlass) {
-                m.clip(shape).liquidGlass(config = glassConfig, shape = shape)
+            val shape = if (isNothing) RoundedCornerShape(percent = 50) else CutCornerShape(14.dp)
+            val borderModifier =
+              if (isNothing) {
+                Modifier.border(1.dp, tokens.border, shape)
               } else {
-                m.clip(shape).background(bgTint)
+                Modifier.border(
+                  1.2.dp,
+                  Brush.horizontalGradient(
+                    colors = listOf(DoomsdayEmerald.copy(alpha = 0.85f), DoomsdaySteel, DoomsdayEmerald.copy(alpha = 0.85f)),
+                  ),
+                  shape,
+                )
               }
-              .border(
-                1.dp,
-                if (isNothing) tokens.border else outlineColor.copy(alpha = 0.3f),
-                shape,
-              )
+            if (useGlass) {
+                m.clip(shape).liquidGlass(config = glassConfig, shape = shape).then(borderModifier)
+              } else {
+                m.clip(shape).background(bgTint).then(borderModifier)
+              }
           },
     ) {
       if (!isNothing) {
@@ -572,8 +587,8 @@ private fun NewMiniPlayer(
         modifier =
           Modifier.fillMaxSize()
             .padding(
-              start = if (isNothing) 6.dp else 8.dp,
-              end = if (isNothing) 10.dp else 8.dp,
+              start = if (isNothing) 6.dp else 10.dp,
+              end = if (isNothing) 10.dp else 10.dp,
               top = if (isNothing) 6.dp else 8.dp,
               bottom = if (isNothing) 6.dp else 8.dp,
             ),
@@ -585,7 +600,7 @@ private fun NewMiniPlayer(
           outlineColor = outlineColor,
         )
 
-        Spacer(modifier = Modifier.width(if (isNothing) 14.dp else 16.dp))
+        Spacer(modifier = Modifier.width(if (isNothing) 14.dp else 14.dp))
 
         NewMiniPlayerSongInfo(
           mediaMetadata = mediaMetadata,
@@ -594,7 +609,7 @@ private fun NewMiniPlayer(
           modifier = Modifier.weight(1f),
         )
 
-        Spacer(modifier = Modifier.width(if (isNothing) 8.dp else 4.dp))
+        Spacer(modifier = Modifier.width(if (isNothing) 8.dp else 6.dp))
 
         if (isCasting) {
           Icon(
@@ -653,8 +668,9 @@ private fun NewMiniPlayerThumbnail(
     return
   }
 
-  val trackColor = outlineColor.copy(alpha = 0.2f)
-  val strokeWidth = 3.dp
+  val trackColor = DoomsdaySteel.copy(alpha = 0.55f)
+  val strokeWidth = 2.5.dp
+  val artShape = CutCornerShape(8.dp)
 
   Box(
     contentAlignment = Alignment.Center,
@@ -663,7 +679,7 @@ private fun NewMiniPlayerThumbnail(
         drawContent()
 
         val progress = progressState.progress
-        val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
+        val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Butt)
         val startAngle = -90f
         val sweepAngle = 360f * progress
         val diameter = size.minDimension
@@ -693,16 +709,16 @@ private fun NewMiniPlayerThumbnail(
     Box(
       contentAlignment = Alignment.Center,
       modifier =
-        Modifier.size(40.dp)
-          .clip(CircleShape)
-          .border(1.dp, outlineColor.copy(alpha = 0.3f), CircleShape),
+        Modifier.size(38.dp)
+          .clip(artShape)
+          .border(1.dp, outlineColor.copy(alpha = 0.55f), artShape),
     ) {
       mediaMetadata?.let { metadata ->
         AsyncImage(
           model = ImageRequest.Builder(LocalContext.current).data(metadata.thumbnailUrl).build(),
           contentDescription = null,
           contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize().clip(CircleShape),
+          modifier = Modifier.fillMaxSize().clip(artShape),
         )
       }
     }
@@ -733,7 +749,11 @@ private fun NewMiniPlayerSongInfo(
               fontWeight = FontWeight.Medium,
             )
           } else {
-            androidx.compose.ui.text.TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            MaterialTheme.typography.titleSmall.copy(
+              fontSize = 14.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 0.35.sp,
+            )
           },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -753,10 +773,10 @@ private fun NewMiniPlayerSongInfo(
             text = metadata.artists.joinToString { it.name },
             color =
               if (isNothing) MaterialTheme.nothing.textSecondary
-              else onSurfaceColor.copy(alpha = 0.7f),
+              else Color(0xFF9FB0A7),
             style =
               if (isNothing) NothingTextStyles.meta.copy(fontSize = 12.5.sp, lineHeight = 16.sp)
-              else androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+              else MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, letterSpacing = 0.25.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier =
@@ -813,7 +833,7 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
       isNothing -> if (tokens.isDark) tokens.canvas else tokens.surface1
       useGlass -> Color.Transparent
       pureBlack -> Color.Black
-      else -> MaterialTheme.colorScheme.surfaceContainerHigh
+      else -> DoomsdayObsidian
     }
 
   val playbackState by playerConnection.playbackState.collectAsState()
@@ -865,8 +885,8 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
       (600 / (1f + kotlin.math.exp(-(-11.44748 * swipeSensitivity + 9.04945)))).roundToInt()
     }
 
-  val primaryColor = MaterialTheme.colorScheme.onSurface
-  val trackColor = MaterialTheme.colorScheme.surfaceVariant
+  val primaryColor = if (isNothing) MaterialTheme.colorScheme.onSurface else DoomsdayEmerald
+  val trackColor = if (isNothing) MaterialTheme.colorScheme.surfaceVariant else DoomsdaySteel
 
   Box(
     modifier =
@@ -877,16 +897,17 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
         .height(MiniPlayerHeight)
         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
         .clip(
-          RoundedCornerShape(
-            topStart = if (isNothing) 20.dp else 16.dp,
-            topEnd = if (isNothing) 20.dp else 16.dp,
-          ),
+          if (isNothing) {
+            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+          } else {
+            CutCornerShape(topStart = 12.dp, topEnd = 12.dp)
+          },
         )
         .background(
           when {
             isNothing -> tokens.surface1
             pureBlack && isSystemInDarkTheme() -> Color.Black
-            else -> MaterialTheme.colorScheme.surfaceContainer
+            else -> DoomsdayObsidian
           },
         )
         .then(
@@ -897,7 +918,11 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
               RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             )
           } else {
-            Modifier
+            Modifier.border(
+              1.dp,
+              DoomsdayEmerald.copy(alpha = 0.55f),
+              CutCornerShape(topStart = 12.dp, topEnd = 12.dp),
+            )
           },
         )
         .let { baseModifier ->
@@ -966,7 +991,7 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
     } else {
       Box(
         modifier =
-          Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter).drawWithContent {
+          Modifier.fillMaxWidth().height(2.5.dp).align(Alignment.BottomCenter).drawWithContent {
             val progress = progressState.progress
             drawRect(trackColor)
             drawRect(primaryColor, size = Size(size.width * progress, size.height))
@@ -1102,7 +1127,7 @@ private fun LegacyMiniMediaInfo(
     modifier = modifier,
   ) {
     Box(
-      modifier = Modifier.padding(6.dp).size(48.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)),
+      modifier = Modifier.padding(6.dp).size(48.dp).clip(CutCornerShape(8.dp)),
     ) {
       Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
 
@@ -1110,7 +1135,7 @@ private fun LegacyMiniMediaInfo(
         model = ImageRequest.Builder(LocalContext.current).data(mediaMetadata.thumbnailUrl).build(),
         contentDescription = null,
         contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(ThumbnailCornerRadius)),
+        modifier = Modifier.fillMaxSize().clip(CutCornerShape(8.dp)),
       )
 
       androidx.compose.animation.AnimatedVisibility(
@@ -1122,7 +1147,7 @@ private fun LegacyMiniMediaInfo(
           Modifier.fillMaxSize()
             .background(
               color = if (pureBlack) Color.Black else Color.Black.copy(alpha = 0.6f),
-              shape = RoundedCornerShape(ThumbnailCornerRadius),
+              shape = CutCornerShape(8.dp),
             ),
         ) {
           Icon(
@@ -1177,15 +1202,15 @@ private fun FavoriteButton(
     contentAlignment = Alignment.Center,
     modifier =
       Modifier.size(40.dp)
-        .clip(CircleShape)
+        .clip(CutCornerShape(8.dp))
         .border(
           width = 1.dp,
-          color = if (isLiked) errorColor.copy(alpha = 0.5f) else outlineColor.copy(alpha = 0.3f),
-          shape = CircleShape,
+          color = if (isLiked) errorColor.copy(alpha = 0.6f) else outlineColor.copy(alpha = 0.4f),
+          shape = CutCornerShape(8.dp),
         )
         .background(
           color = if (isLiked) errorColor.copy(alpha = 0.1f) else Color.Transparent,
-          shape = CircleShape,
+          shape = CutCornerShape(8.dp),
         )
         .clickable { playerConnection.service.toggleLike() },
   ) {
@@ -1431,11 +1456,6 @@ private fun MiniPlayerControls(
       else -> isPlaying
     }
   val isMuted by playerConnection.isMuted.collectAsState()
-  val wavyPlayPause by
-    echo.music.iad1tya.utils.rememberPreference(
-      echo.music.iad1tya.constants.WavyPlayPauseKey,
-      defaultValue = true,
-    )
   Row(verticalAlignment = Alignment.CenterVertically) {
     IconButton(
       enabled = canSkipPrevious && !isListenTogetherGuest,
@@ -1452,70 +1472,35 @@ private fun MiniPlayerControls(
       )
     }
 
-    Spacer(modifier = Modifier.width(if (MaterialTheme.isNothingTheme) 8.dp else 12.dp))
-
-    val cookieIndent by
-      androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (effectiveIsPlaying) 0.08f else 0f,
-        animationSpec =
-          androidx.compose.animation.core.tween(
-            durationMillis = 300,
-            easing = androidx.compose.animation.core.LinearEasing,
-          ),
-        label = "cookieIndent",
-      )
-
-    val infiniteTransition =
-      androidx.compose.animation.core.rememberInfiniteTransition(label = "rotation")
-    val rotation by
-      infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-          androidx.compose.animation.core.infiniteRepeatable(
-            animation =
-              androidx.compose.animation.core.tween(
-                8000,
-                easing = androidx.compose.animation.core.LinearEasing,
-              ),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
-          ),
-        label = "rotation",
-      )
+    Spacer(modifier = Modifier.width(if (MaterialTheme.isNothingTheme) 8.dp else 10.dp))
 
     val isNothing = MaterialTheme.isNothingTheme
+    val playCoreShape = if (isNothing) CircleShape else CutCornerShape(10.dp)
     Box(
       contentAlignment = Alignment.Center,
       modifier =
-        Modifier.size(48.dp).clip(CircleShape).clickable {
-          if (isListenTogetherGuest) {
-            playerConnection.toggleMute()
-            return@clickable
-          }
-          if (isCasting) {
-            if (castIsPlaying) castHandler?.pause() else castHandler?.play()
-          } else if (playbackState == Player.STATE_ENDED) {
-            playerConnection.player.seekTo(0, 0)
-            playerConnection.player.playWhenReady = true
-          } else {
-            playerConnection.togglePlayPause()
-          }
-        },
-    ) {
-      Box(
-        modifier =
-          Modifier.matchParentSize()
-            .graphicsLayer {
-              rotationZ = if (isNothing) 0f else rotation
-              clip = true
-              shape =
-                if (!isNothing && wavyPlayPause)
-                  PolygonCookieShape(sides = 9, indent = cookieIndent)
-                else androidx.compose.foundation.shape.CircleShape
+        Modifier.size(44.dp)
+          .clip(playCoreShape)
+          .background(primaryColor)
+          .then(
+            if (isNothing) Modifier
+            else Modifier.border(1.dp, Color(0xFF7CFFB2).copy(alpha = 0.65f), playCoreShape),
+          )
+          .clickable {
+            if (isListenTogetherGuest) {
+              playerConnection.toggleMute()
+              return@clickable
             }
-            .background(primaryColor),
-      )
-
+            if (isCasting) {
+              if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+            } else if (playbackState == Player.STATE_ENDED) {
+              playerConnection.player.seekTo(0, 0)
+              playerConnection.player.playWhenReady = true
+            } else {
+              playerConnection.togglePlayPause()
+            }
+          },
+    ) {
       Icon(
         painter =
           painterResource(
@@ -1528,11 +1513,11 @@ private fun MiniPlayerControls(
           ),
         contentDescription = null,
         tint = onPrimaryColor,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(22.dp),
       )
     }
 
-    Spacer(modifier = Modifier.width(if (isNothing) 8.dp else 12.dp))
+    Spacer(modifier = Modifier.width(if (MaterialTheme.isNothingTheme) 8.dp else 10.dp))
 
     IconButton(
       enabled = canSkipNext && !isListenTogetherGuest,
